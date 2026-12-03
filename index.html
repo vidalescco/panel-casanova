@@ -790,6 +790,7 @@ function pubCard(p) {
    <div class="meta" style="margin-top:6px"><b style="color:var(--ink)">${esc(p.medio || m?.nombre || '')}</b>${m && esPeso(m) ? '<span class="mtag peso">DE PESO</span>' : ''}${p.campana ? `<span>· ${esc(nombreCamp(p.campana))}</span>` : ''}</div>
    <div class="medios">${tagsPub(p)}${p.valor ? `<span style="margin-left:auto;font-weight:700;color:var(--ink)">${mxn(p.valor)}</span>` : ''}</div></a>`;
 }
+function corto(v, pre = '') { v = +v || 0; return v >= 1e6 ? pre + (v / 1e6).toLocaleString('es-MX', { maximumFractionDigits: 1 }) + ' M' : v >= 1e4 ? pre + Math.round(v / 1e3).toLocaleString('es-MX') + ' mil' : pre + v.toLocaleString('es-MX'); }
 function vResumenMedios() {
   const ps = pubs().filter(enPeriodo);
   const valor = ps.reduce((a, p) => a + (p.valor || 0), 0), alcance = ps.reduce((a, p) => a + (p.alcance || 0), 0);
@@ -807,8 +808,8 @@ function vResumenMedios() {
   ${chipsPeriodo()}
   <div class="kpis">
    <div class="kpi"><b>${ps.length}</b><span>publicaciones</span></div>
-   <div class="kpi"><b style="font-size:20px">${mxn(valor)}</b><span>valor estimado</span></div>
-   <div class="kpi"><b style="font-size:20px">${alcance ? num(alcance) : '—'}</b><span>alcance estimado</span></div>
+   <div class="kpi"><b style="font-size:20px" title="${mxn(valor)}">${corto(valor, '$')}</b><span>valor estimado</span></div>
+   <div class="kpi"><b style="font-size:20px" title="${num(alcance)}">${alcance ? corto(alcance) : '—'}</b><span>alcance estimado</span></div>
   </div>
   <div class="kpis">
    <div class="kpi"><b style="color:var(--pos)">${ps.length ? Math.round(pos * 100 / ps.length) : 0}%</b><span>positivas</span></div>
@@ -816,7 +817,7 @@ function vResumenMedios() {
    <div class="kpi"><b>${ps.length ? Math.round(clave * 100 / ps.length) : 0}%</b><span>con mensaje clave</span></div>
   </div>
   ${porCanalCard(ps)}
-  ${top.length ? `<div class="card list" style="padding-bottom:2px"><h2>Medios con más publicaciones</h2>${top.map(([k, o]) => `<div class="item" style="display:flex;justify-content:space-between;gap:12px"><span style="font-weight:600">${esc(k)}</span><span class="muted small" style="flex:none">${o.n} ${o.n === 1 ? 'publicación' : 'publicaciones'} · ${mxn(o.v)}</span></div>`).join('')}</div>` : ''}
+  ${top.length ? `<div class="card list" style="padding-bottom:2px"><h2>Medios con más publicaciones</h2>${top.map(([k, o]) => `<div class="item" style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:baseline"><span style="font-weight:600;overflow-wrap:anywhere">${esc(k)}</span><span class="muted small" style="text-align:right">${o.n} ${o.n === 1 ? 'pub.' : 'pubs.'}<br>${mxn(o.v)}</span></div>`).join('')}</div>` : ''}
   ${(() => { const anio = S.periodo.startsWith('y:') ? S.periodo.slice(2) : (S.periodo.startsWith('m:') ? S.periodo.slice(2, 6) : diaKey(new Date().toISOString()).slice(0, 4));
     const delAnio = col('publicaciones').filter(p => claveMes(p.fecha)?.startsWith(anio));
     if (!delAnio.length) return '';
