@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#F6F4F1">
+<title>Panel Casanova</title>
+<link rel="icon" href="cco_mono.png">
+<link rel="apple-touch-icon" href="cco_mono.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--bg:#F6F4F1;--card:#fff;--line:#E3DFDA;--line2:#EEEAE5;--ink:#1B1B1B;--muted:#5F5F5F;--brand:#A0454B;--link:#7E3339;--riesgo:#C8102E;--neg:#8F5800;--pos:#2E7D4F;--neu:#5F6368}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,sans-serif;-webkit-text-size-adjust:100%}
+a{color:var(--link);text-decoration:none}
+button{font:inherit;cursor:pointer}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;margin:0}
+.app{max-width:760px;margin:0 auto;min-height:100vh;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+header.top{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line);padding:8px 14px;display:flex;align-items:center;gap:10px;min-height:56px}
+header.top img.logo{height:30px;width:auto}
+header.top .sp{flex:1}
+.cli{display:flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:18px;border:1px solid var(--line);background:#fff;font-weight:600;font-size:14px;color:var(--ink)}
+.avatar{width:36px;height:36px;border-radius:18px;background:var(--brand);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:15px}
+.back{display:inline-flex;align-items:center;gap:4px;height:44px;padding:0 4px;font-weight:600;font-size:15px}
+main{padding:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px}
+.card h2{font-size:17px;font-weight:700}
+.sec{margin:22px 4px 0;font-size:12px;font-weight:700;letter-spacing:.6px;color:var(--muted);text-transform:uppercase}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.pill{display:inline-block;color:#fff;font-size:10px;font-weight:700;padding:2px 6px;border-radius:4px;letter-spacing:.3px;white-space:nowrap}
+.t-riesgo{background:var(--riesgo)}.t-negativa{background:var(--neg)}.t-positiva{background:var(--pos)}.t-neutral{background:var(--neu)}
+.tend{font-size:12px;font-weight:700;color:var(--ink);white-space:nowrap}
+.row{display:flex;gap:10px;align-items:center}
+.list a.item,.list .item{display:block;padding:12px 0;border-bottom:1px solid var(--line2);color:var(--ink)}
+.list .item:last-child{border-bottom:0}
+.title{font-weight:700;font-size:15px;line-height:1.35}
+.body{font-size:14px;line-height:1.5}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px}
+.kpi b{display:block;font-family:Archivo;font-size:26px;font-weight:800}
+.kpi span{font-size:12px;color:var(--muted);font-weight:600}
+.alertcard{display:block;background:#fff;border:1px solid var(--line);border-left:4px solid var(--neu);border-radius:12px;padding:12px;margin-top:10px;color:var(--ink)}
+.alertcard.riesgo{border-left-color:var(--riesgo)}.alertcard.negativa{border-left-color:var(--neg)}.alertcard.positiva{border-left-color:var(--pos)}
+.meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.heat{display:flex;gap:3px}.heat i{width:18px;height:8px;border-radius:3px;background:#E3DFDA;display:block}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
+.chip{flex:none;height:36px;padding:0 14px;border-radius:18px;border:1.5px solid #D6D1CB;background:#fff;color:var(--ink);font-weight:600;font-size:13px}
+.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.achip{display:inline-flex;align-items:center;height:32px;padding:0 12px;border-radius:16px;background:#fff;border:1px solid var(--line);font-size:13px;font-weight:600;margin:4px 6px 0 0;color:var(--ink)}
+input[type=search],input[type=email],select,textarea{width:100%;border:1px solid #D6D1CB;border-radius:10px;background:#fff;font:400 15px Inter,sans-serif;color:var(--ink)}
+input[type=search],input[type=email],select{height:44px;padding:0 12px}
+textarea{padding:10px;min-height:80px;resize:vertical}
+.btn{height:44px;padding:0 18px;border-radius:22px;border:0;background:var(--brand);color:#fff;font-weight:700;font-size:14px}
+.btn.ghost{background:#fff;color:var(--ink);border:1.5px solid #D6D1CB}
+.btn:disabled{opacity:.5}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs .in{max-width:760px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr)}
+nav.tabs a{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 0 6px;font-size:11px;font-weight:500;color:var(--muted)}
+nav.tabs a svg{stroke:currentColor}
+nav.tabs a.on{color:var(--brand);font-weight:700}
+.bar{height:8px;background:#EEEAE5;border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--brand)}
+.dots{display:flex;gap:3px}.dots i{width:7px;height:7px;border-radius:4px;background:#E3DFDA;display:block}
+.dots i.f{background:var(--riesgo)}
+.map{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}
+.map .s{aspect-ratio:1;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:#5F5F5F;background:#ECE8E3}
+.map a.s{color:#fff}
+.tile{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line2)}
+.tile:last-child{border-bottom:0}
+.tile .lab{width:76px;flex:none;font-size:12px;font-weight:700;color:var(--link);text-transform:uppercase;letter-spacing:.4px;padding-top:2px}
+.ava{width:40px;height:40px;border-radius:20px;background:#EFE7E3;color:var(--link);font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center;flex:none}
+.toggle{display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--line2)}
+.toggle:last-child{border-bottom:0}
+.sw{appearance:none;width:44px;height:26px;border-radius:13px;background:#D6D1CB;position:relative;flex:none;margin:0;cursor:pointer;transition:.15s}
+.sw:before{content:"";position:absolute;top:2px;left:2px;width:22px;height:22px;border-radius:11px;background:#fff;transition:.15s}
+.sw:checked{background:var(--brand)}.sw:checked:before{left:20px}
+.center{min-height:80vh;display:flex;flex-direction:column;justify-content:center;padding:24px;max-width:420px;margin:0 auto}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;z-index:9;opacity:0;transition:.2s;pointer-events:none}
+.toast.on{opacity:1}
+.empty{padding:20px 0;text-align:center;color:var(--muted);font-size:14px}
+.sources a{display:block;font-size:13px;padding:6px 0;word-break:break-word}
+.legend{display:flex;gap:10px;flex-wrap:wrap;font-size:11px;color:var(--muted);margin-top:10px}
+.legend span{display:inline-flex;align-items:center;gap:4px}
+.legend i{width:12px;height:12px;border-radius:3px;display:inline-block}
+@media (min-width:700px){main{padding:20px}}
+</style>
+</head>
+<body>
+<div id="root" class="app"></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script>
+const SUPABASE_URL = 'https://iffwvqjzqeagxzdwtoou.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_RpIH47_LKdIrz2_pfbAeEA_lroIyJGJ';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+
+const S = { user: null, clientes: [], cliente: null, rol: null, data: {}, aportes: [], ajustes: {}, cargado: null, filtro: { tono: 'todas', terr: '', emp: '' }, actFiltro: 'poder', actQ: '' };
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const TONO = { riesgo: 'RIESGO', negativa: 'NEGATIVA', positiva: 'POSITIVA', neutral: 'NEUTRAL' };
+const TEND = { alza: '▲ Al alza', nueva: '● Nueva', estable: '■ Estable', baja: '▼ A la baja', apagada: '○ Apagada', sube: '▲ Sube' };
+const POST = { hostil: ['#C8102E', 'HOSTIL'], critico: ['#C8102E', 'CRÍTICO'], vigilante: ['#8F5800', 'VIGILANTE'], neutral: ['#5F6368', 'NEUTRAL'], aliado: ['#2E7D4F', 'ALIADO'], desconocido: ['#7A746E', 'SIN DEFINIR'] };
+const HEAT = ['#ECE8E3', '#EFD9BC', '#E5B97A', '#C9792B', '#B5452F', '#C8102E'];
+const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+
+function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 2600); }
+function fecha(v) { if (!v) return null; const d = new Date(String(v).length === 10 ? v + 'T12:00:00-06:00' : v); return isNaN(d) ? null : d; }
+function mx(d) { return new Date(d.toLocaleString('en-US', { timeZone: 'America/Mexico_City' })); }
+function tieneHora(v) { return v && String(v).length > 10; }
+function hace(v) {
+  const d = fecha(v); if (!d) return '';
+  const m = Math.round((Date.now() - d) / 60000);
+  if (!tieneHora(v)) { const dd = Math.floor((mx(new Date()) - mx(d)) / 86400000); return dd <= 0 ? 'hoy' : dd === 1 ? 'ayer' : `hace ${dd} días`; }
+  if (m < 1) return 'ahora'; if (m < 60) return `hace ${m} min`; const h = Math.floor(m / 60); if (h < 24) return `hace ${h} h`; const dd = Math.floor(h / 24); return dd === 1 ? 'ayer' : `hace ${dd} días`;
+}
+function cuando(v) {
+  const d = fecha(v); if (!d) return ''; const x = mx(d);
+  const base = `${DIAS[x.getDay()].slice(0, 3)} ${x.getDate()} ${MESES[x.getMonth()]}`;
+  return tieneHora(v) ? `${base}, ${String(x.getHours()).padStart(2, '0')}:${String(x.getMinutes()).padStart(2, '0')}` : base;
+}
+function diaKey(v) { const d = fecha(v); if (!d) return 'sin fecha'; const x = mx(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; }
+function diaLabel(k) {
+  const hoy = diaKey(new Date().toISOString()); const ay = diaKey(new Date(Date.now() - 86400000).toISOString());
+  if (k === hoy) return 'Hoy'; if (k === ay) return 'Ayer';
+  const d = new Date(k + 'T12:00:00-06:00'); return `${DIAS[d.getDay()][0].toUpperCase() + DIAS[d.getDay()].slice(1)} ${d.getDate()} de ${MESES[d.getMonth()]}`;
+}
+const pub = a => a.publicado || a.ts;
+const col = c => S.data[c] || [];
+const get = (c, id) => col(c).find(x => x.id === id);
+const nombreAct = id => get('actors', id)?.nombre || id;
+const nombreEmp = id => get('companies', id)?.nombre || id;
+const pill = t => t ? `<span class="pill t-${esc(t)}">${TONO[t] || esc(t).toUpperCase()}</span>` : '';
+const tend = t => t ? `<span class="tend">${TEND[t] || esc(t)}</span>` : '';
+const heat = n => `<span class="heat" aria-label="${n} de 5">${[1, 2, 3, 4, 5].map(i => `<i style="background:${i <= n ? HEAT[n] : '#E3DFDA'}"></i>`).join('')}</span>`;
+const dots = (n, c = '#C8102E') => `<span class="dots" aria-label="${n} de 5">${[1, 2, 3, 4, 5].map(i => `<i style="background:${i <= n ? c : '#E3DFDA'}"></i>`).join('')}</span>`;
+const iniciales = n => String(n || '?').replace(/\(.*?\)/g, '').split(/\s+/).filter(w => /^[A-ZÁÉÍÓÚÑ]/.test(w)).slice(0, 2).map(w => w[0]).join('') || String(n)[0];
+const ICON = {
+  hoy: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',
+  notas: '<path d="M4 4h16v16H4z"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+  poder: '<circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18"/>',
+  actores: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16.5 14.6c2.6.2 4.4 2 5 5.4"/>',
+  mas: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>'
+};
+const svg = (p, w = 22, sw = 1.8) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const chev = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9A938C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+const backIco = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#7E3339" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>';
+
+// ---------- carga ----------
+async function cargar() {
+  const { data, error } = await sb.from('registros').select('coleccion,id,data,ts,updated_at').eq('cliente_id', S.cliente.id).limit(5000);
+  if (error) { toast('No se pudo cargar: ' + error.message); return; }
+  const d = {};
+  for (const r of data) (d[r.coleccion] ||= []).push({ id: r.id, ...r.data, _ts: r.ts, _upd: r.updated_at });
+  (d.alerts || []).sort((a, b) => (fecha(pub(b)) || 0) - (fecha(pub(a)) || 0));
+  S.data = d;
+  const ap = await sb.from('aportes').select('*').eq('cliente_id', S.cliente.id).order('creado', { ascending: false }).limit(200);
+  S.aportes = ap.data || [];
+  const aj = await sb.from('ajustes').select('data').eq('cliente_id', S.cliente.id).eq('email', S.user.email).maybeSingle();
+  S.ajustes = aj.data?.data || { manana: true, tarde: true, riesgo: true, negativas: false, noche: true };
+  S.cargado = new Date();
+}
+
+async function iniciar() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) return pantallaAcceso();
+  S.user = session.user;
+  const { data: cl } = await sb.from('clientes').select('id,nombre').eq('activo', true).order('nombre');
+  S.clientes = cl || [];
+  if (!S.clientes.length) return pantallaSinAcceso();
+  const pref = localStorage.getItem('panel.cliente');
+  S.cliente = S.clientes.find(c => c.id === pref) || S.clientes[0];
+  const { data: m } = await sb.from('miembros').select('rol,nombre').eq('cliente_id', S.cliente.id).ilike('email', S.user.email).maybeSingle();
+  S.rol = m?.rol || 'lector'; S.nombre = m?.nombre || S.user.email;
+  $('#root').innerHTML = '<div class="center"><p class="muted">Cargando…</p></div>';
+  await cargar();
+  render();
+}
+sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_IN' && !S.user) iniciar(); if (ev === 'SIGNED_OUT') { S.user = null; pantallaAcceso(); } });
+document.addEventListener('visibilitychange', async () => { if (document.visibilityState === 'visible' && S.cliente && Date.now() - S.cargado > 120000) { await cargar(); render(); } });
+setInterval(async () => { if (S.cliente && document.visibilityState === 'visible') { await cargar(); render(); } }, 5 * 60000);
+window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
+
+// ---------- acceso ----------
+function pantallaAcceso(enviado) {
+  $('#root').innerHTML = `<div class="center">
+  <img src="cco_logo.png" alt="Casanova Comunicación" style="width:180px;height:auto">
+  <h1 style="margin-top:36px;font-size:28px;font-weight:800">Panel privado</h1>
+  <p class="muted" style="font-size:15px;line-height:1.5;margin:8px 0 0">Escribe tu correo. Te mandamos un enlace para entrar, sin contraseña.</p>
+  <form id="fAcc" style="margin-top:22px">
+   <label style="font-size:13px;font-weight:600">Correo<input id="mail" type="email" required autocomplete="email" style="margin-top:6px;height:52px"></label>
+   <button class="btn" style="width:100%;height:52px;margin-top:14px;font-size:16px">Mandarme el enlace</button>
+  </form>
+  <div id="accMsg" style="margin-top:16px;font-size:14px;line-height:1.5">${enviado ? '' : ''}</div>
+  <p class="muted small" style="margin-top:18px;line-height:1.5">Solo entran los correos autorizados. La sesión se queda abierta en este dispositivo.</p>
+  <p class="small" style="margin-top:40px;text-align:center;color:#9A938C">Confidencial</p></div>`;
+  $('#fAcc').onsubmit = async e => {
+    e.preventDefault(); const b = e.target.querySelector('button'); b.disabled = true; b.textContent = 'Enviando…';
+    const email = $('#mail').value.trim().toLowerCase();
+    const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } });
+    b.disabled = false; b.textContent = 'Mandarme el enlace';
+    $('#accMsg').innerHTML = error
+      ? `<div class="card" style="border-color:#E8B4B8">No se pudo enviar. ${/autoriz|Database error/i.test(error.message) ? 'Ese correo no tiene acceso.' : esc(error.message)}</div>`
+      : `<div class="card">✓ Revisa tu correo y abre el enlace desde este mismo dispositivo.</div>`;
+  };
+}
+function pantallaSinAcceso() {
+  $('#root').innerHTML = `<div class="center"><img src="cco_logo.png" alt="Casanova Comunicación" style="width:180px"><h1 style="margin-top:30px;font-size:24px">Sin clientes asignados</h1><p class="muted">Tu cuenta (${esc(S.user.email)}) todavía no tiene acceso a ningún cliente.</p><button class="btn ghost" id="out">Cerrar sesión</button></div>`;
+  $('#out').onclick = () => sb.auth.signOut();
+}
+
+// ---------- marco ----------
+function marco(tab, inner, back) {
+  const tabs = [['hoy', 'Hoy'], ['notas', 'Notas'], ['poder', 'Poder'], ['actores', 'Actores'], ['mas', 'Más']];
+  const head = back
+    ? `<header class="top"><a class="back" href="${back[0]}">${backIco}${esc(back[1])}</a><span class="sp"></span></header>`
+    : `<header class="top"><img class="logo" src="cco_logo.png" alt="Casanova Comunicación"><span class="sp"></span>
+      ${S.clientes.length > 1 ? `<button class="cli" id="cliBtn">${esc(S.cliente.nombre)} ▾</button>` : `<span class="cli" style="border:0;color:var(--muted);font-weight:600">${esc(S.cliente.nombre)}</span>`}
+      <a class="avatar" href="#/mas" aria-label="Cuenta">${esc((S.nombre || 'U')[0].toUpperCase())}</a></header>`;
+  $('#root').innerHTML = head + `<main>${inner}</main><nav class="tabs" aria-label="Secciones"><div class="in">${tabs.map(([k, l]) => `<a href="#/${k}" class="${k === tab ? 'on' : ''}" ${k === tab ? 'aria-current="page"' : ''}>${svg(ICON[k], 22, k === tab ? 2 : 1.8)}${l}</a>`).join('')}</div></nav>`;
+  const cb = $('#cliBtn'); if (cb) cb.onclick = elegirCliente;
+}
+function elegirCliente() {
+  const op = S.clientes.map(c => `<button class="chip ${c.id === S.cliente.id ? 'on' : ''}" data-c="${esc(c.id)}" style="width:100%;margin-top:8px;height:48px">${esc(c.nombre)}</button>`).join('');
+  const w = document.createElement('div');
+  w.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:20;display:flex;align-items:flex-end;justify-content:center';
+  w.innerHTML = `<div style="background:#fff;border-radius:18px 18px 0 0;padding:18px;width:100%;max-width:520px"><h2 style="font-size:18px">Cambiar de cliente</h2>${op}<button class="btn ghost" style="width:100%;margin-top:14px" id="cx">Cancelar</button></div>`;
+  document.body.appendChild(w);
+  w.onclick = async e => {
+    const c = e.target.closest('[data-c]'); if (e.target === w || e.target.id === 'cx') return w.remove();
+    if (c) { w.remove(); localStorage.setItem('panel.cliente', c.dataset.c); S.cliente = S.clientes.find(x => x.id === c.dataset.c); await iniciar(); }
+  };
+}
+
+// ---------- vistas ----------
+function alertaCard(a, extra = '') {
+  return `<a class="alertcard ${esc(a.tono || '')}" href="#/alerta/${encodeURIComponent(a.id)}">
+   <div class="row" style="justify-content:space-between">${pill(a.tono)}${tend(a.tendencia)}</div>
+   <div class="title" style="margin-top:8px">${esc(a.titulo)}</div>
+   <div class="meta" style="margin-top:6px">${a.pega_a ? `<span>Pega a: <b style="color:var(--ink)">${esc(a.pega_a)}</b></span>` : ''}<span>${esc(cuando(pub(a)))} · ${esc(hace(pub(a)))}</span></div>${extra}</a>`;
+}
+
+function vHoy() {
+  const al = col('alerts');
+  const ahora = Date.now();
+  const recientes = al.filter(a => ahora - (fecha(a.ts) || fecha(pub(a)) || 0) < 48 * 3600e3);
+  const urg = al.filter(a => ['riesgo', 'negativa'].includes(a.tono) && ['alza', 'nueva'].includes(a.tendencia)).slice(0, 5);
+  const nHoy = al.filter(a => diaKey(pub(a)) === diaKey(new Date().toISOString())).length;
+  const run = get('runs', diaKey(new Date().toISOString()));
+  const ult = col('alerts').map(a => a._upd).sort().pop();
+  const terr = [...col('territorios')].sort((a, b) => (b.calor || 0) - (a.calor || 0) || (a.prioridad || 3) - (b.prioridad || 3)).slice(0, 5);
+  const tareas = urg.slice(0, 4).map(a => a.accion).filter(Boolean);
+  const hoyTxt = cuando(new Date().toISOString()).split(',')[0];
+  marco('hoy', `
+  <div class="row" style="justify-content:space-between"><h1 style="font-size:24px;font-weight:800">Hoy</h1><span class="muted small">${esc(hoyTxt)}</span></div>
+  <div class="muted small" style="margin-top:4px">Radar al día · última actualización ${esc(hace(ult))}</div>
+  <div class="kpis">
+    <div class="kpi"><b style="color:var(--riesgo)">${recientes.filter(a => a.tono === 'riesgo').length}</b><span>riesgos (48 h)</span></div>
+    <div class="kpi"><b>${al.filter(a => a.tendencia === 'alza').length}</b><span>temas al alza</span></div>
+    <div class="kpi"><b>${nHoy}</b><span>notas de hoy</span></div>
+  </div>
+  <h2 class="sec">Lo urgente de hoy</h2>
+  ${urg.length ? urg.map(a => alertaCard(a, a.accion ? `<div class="body" style="margin-top:8px;color:#333"><b>Qué hacer:</b> ${esc(a.accion)}</div>` : '')).join('') : '<div class="card empty">Nada urgente por ahora.</div>'}
+  <h2 class="sec">Temperatura por territorio</h2>
+  <div class="card list" style="padding-top:2px;padding-bottom:2px">${terr.map(t => `<a class="item" href="#/territorio/${encodeURIComponent(t.id)}"><div class="row" style="justify-content:space-between"><b style="font-size:15px">${esc(t.nombre)}</b>${heat(t.calor || 0)}</div><div class="muted small" style="margin-top:4px">${esc((t.proyectos || []).join(' · '))}</div></a>`).join('')}
+   <a class="item" href="#/poder" style="font-weight:600;color:var(--link)">Ver mapa de poder →</a></div>
+  ${tareas.length ? `<h2 class="sec">Para mañana temprano</h2><div class="card"><ul style="margin:0;padding-left:18px" class="body">${tareas.map(t => `<li style="margin:4px 0">${esc(t)}</li>`).join('')}</ul></div>` : ''}
+  `);
+}
+
+function vNotas() {
+  const f = S.filtro;
+  let al = col('alerts');
+  if (f.tono !== 'todas') al = al.filter(a => a.tono === f.tono);
+  if (f.emp) al = al.filter(a => (a.empresas || []).includes(f.emp));
+  if (f.terr) { const t = get('territorios', f.terr); al = al.filter(a => perteneceTerr(a, t)); }
+  const grupos = {}; al.forEach(a => (grupos[diaKey(pub(a))] ||= []).push(a));
+  const chips = [['todas', 'Todas'], ['riesgo', 'Riesgo'], ['negativa', 'Negativas'], ['positiva', 'Positivas'], ['neutral', 'Neutrales']];
+  marco('notas', `
+  <h1 style="font-size:24px;font-weight:800">Lo que se está publicando</h1>
+  <div class="muted small" style="margin-top:4px">${col('alerts').length} notas · de la más reciente a la más vieja</div>
+  <div class="chips" style="margin-top:12px">${chips.map(([k, l]) => `<button class="chip ${f.tono === k ? 'on' : ''}" data-tono="${k}">${l}</button>`).join('')}</div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">
+   <select id="fTerr" aria-label="Territorio"><option value="">Todos los territorios</option>${col('territorios').map(t => `<option value="${esc(t.id)}" ${f.terr === t.id ? 'selected' : ''}>${esc(t.nombre)}</option>`).join('')}</select>
+   <select id="fEmp" aria-label="Proyecto"><option value="">Todos los proyectos</option>${[...col('companies')].sort((a, b) => (a.orden || 99) - (b.orden || 99)).map(c => `<option value="${esc(c.id)}" ${f.emp === c.id ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}</select>
+  </div>
+  ${Object.keys(grupos).length ? Object.entries(grupos).map(([k, as]) => `<h2 class="sec">${esc(diaLabel(k))}</h2>${as.map(a => alertaCard(a)).join('')}`).join('') : '<div class="card empty">No hay notas con esos filtros.</div>'}
+  `);
+  document.querySelectorAll('[data-tono]').forEach(b => b.onclick = () => { S.filtro.tono = b.dataset.tono; vNotas(); });
+  $('#fTerr').onchange = e => { S.filtro.terr = e.target.value; vNotas(); };
+  $('#fEmp').onchange = e => { S.filtro.emp = e.target.value; vNotas(); };
+}
+
+function perteneceTerr(a, t) {
+  if (!t) return false;
+  if (a.territorio === t.id) return true;
+  const emps = (t.empresas || []);
+  if ((a.empresas || []).some(e => emps.includes(e))) return true;
+  return (a.actores || []).some(id => get('actors', id)?.territorio === t.id);
+}
+
+function vAlerta(id) {
+  const a = get('alerts', id);
+  if (!a) return marco('notas', '<div class="card empty">No encontré esa nota.</div>', ['#/notas', 'Notas']);
+  const L = a.lectura || {};
+  const fuentes = [...new Set([a.url, ...(a.fuentes || []), a.url_actualizacion, a.url_actualizacion_2].filter(Boolean))];
+  const misCal = S.aportes.filter(x => x.tipo === 'calificacion' && x.registro_id === a.id);
+  const puede = ['admin', 'editor'].includes(S.rol);
+  marco('notas', `
+  <div class="row" style="gap:8px">${pill(a.tono)}${tend(a.tendencia)}</div>
+  <h1 style="font-size:24px;font-weight:800;line-height:1.2;margin-top:10px">${esc(a.titulo)}</h1>
+  <div class="meta" style="margin-top:8px"><span>Publicado: <b style="color:var(--ink)">${esc(cuando(pub(a)))}</b> (${esc(hace(pub(a)))})</span>${a.alcance ? `<span>Alcance: ${esc(typeof a.alcance === 'number' ? a.alcance.toLocaleString('es-MX') + ' vistas' : a.alcance)}</span>` : ''}</div>
+  ${a.pega_a ? `<div class="card" style="border-left:4px solid var(--brand)"><div class="small muted" style="font-weight:700">PEGA A</div><div class="title" style="margin-top:2px">${esc(a.pega_a)}</div></div>` : ''}
+  <div class="card"><h2>Qué pasó</h2><p class="body" style="margin:8px 0 0">${esc(a.resumen)}</p>${a.publicado_nota ? `<p class="muted small" style="margin:8px 0 0">${esc(a.publicado_nota)}</p>` : ''}</div>
+  ${a.por_que ? `<div class="card"><h2>Por qué importa</h2><p class="body" style="margin:8px 0 0">${esc(a.por_que)}</p></div>` : ''}
+  ${a.accion ? `<div class="card" style="background:#FBF6F6;border-color:#E8D3D5"><h2>Qué hacer</h2><p class="body" style="margin:8px 0 0">${esc(a.accion)}</p>${L.movimiento ? `<p class="body muted" style="margin:6px 0 0">${esc(L.movimiento)}</p>` : ''}</div>` : ''}
+  ${L.escenarios?.length ? `<div class="card"><h2>Qué puede pasar</h2>${L.escenarios.map(e => `<div style="margin-top:12px"><div class="row" style="justify-content:space-between;align-items:flex-start"><span class="body">${esc(e.texto)}</span><b style="font-size:14px;flex:none">${Math.round((e.prob || 0) * 100)}%</b></div><div class="bar" style="margin-top:6px"><i style="width:${Math.round((e.prob || 0) * 100)}%"></i></div></div>`).join('')}
+   ${L.jugada ? `<p class="body" style="margin:14px 0 0"><b>La jugada:</b> ${esc(L.jugada)}</p>` : ''}
+   ${L.segundo_orden ? `<p class="body" style="margin:8px 0 0"><b>Cómo puede salpicar:</b> ${esc(L.segundo_orden)}</p>` : ''}
+   ${L.ventana ? `<p class="body" style="margin:8px 0 0"><b>Hasta cuándo vigilar:</b> ${esc(L.ventana)}</p>` : ''}</div>` : ''}
+  ${(a.actores || []).length || (a.empresas || []).length ? `<div class="card"><h2>Quiénes y qué proyectos</h2><div style="margin-top:6px">${(a.actores || []).map(x => `<a class="achip" href="#/actor/${encodeURIComponent(x)}">${esc(nombreAct(x))}</a>`).join('')}${(a.empresas || []).map(x => `<a class="achip" style="background:#F6F4F1" href="#/proyecto/${encodeURIComponent(x)}">${esc(nombreEmp(x))}</a>`).join('')}</div></div>` : ''}
+  <div class="card sources"><h2>Fuentes</h2><div class="muted small" style="margin:4px 0 4px">${esc(a.fuente || '')}${a.autor ? ' · ' + esc(a.autor) : ''}</div>${fuentes.map(u => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u.replace(/^https?:\/\/(www\.)?/, '').slice(0, 90))}</a>`).join('')}</div>
+  ${puede ? `<div class="card"><h2>¿Te sirvió?</h2><p class="muted small" style="margin:4px 0 0">El radar aprende de esto en su siguiente corrida.</p>
+   <div class="chips" style="margin-top:10px;flex-wrap:wrap">${[['util', 'Útil'], ['grave', 'Más grave'], ['menos', 'Menos grave'], ['ruido', 'Es ruido']].map(([k, l]) => `<button class="chip ${misCal.some(c => c.valor === k) ? 'on' : ''}" data-cal="${k}">${l}</button>`).join('')}</div>
+   <label class="small" style="display:block;margin-top:14px;font-weight:600">Nota para el radar o el equipo<textarea id="nota" placeholder="Lo que sabes de esto que no sale en prensa" style="margin-top:6px"></textarea></label>
+   <button class="btn" style="margin-top:10px" id="gNota">Guardar nota</button>
+   ${S.aportes.filter(x => x.tipo === 'nota' && x.registro_id === a.id).map(n => `<div class="small" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line2)"><b>${esc(n.email.split('@')[0])}</b> · ${esc(hace(n.creado))}<br>${esc(n.texto)}</div>`).join('')}</div>` : ''}
+  `, ['#/notas', 'Notas']);
+  document.querySelectorAll('[data-cal]').forEach(b => b.onclick = () => aportar({ tipo: 'calificacion', coleccion: 'alerts', registro_id: a.id, valor: b.dataset.cal }, 'Gracias, quedó registrado'));
+  const g = $('#gNota'); if (g) g.onclick = () => { const t = $('#nota').value.trim(); if (t) aportar({ tipo: 'nota', coleccion: 'alerts', registro_id: a.id, texto: t }, 'Nota guardada'); };
+}
+
+async function aportar(row, msg) {
+  const { error } = await sb.from('aportes').insert({ cliente_id: S.cliente.id, email: S.user.email, ...row });
+  if (error) return toast('No se guardó: ' + error.message);
+  const ap = await sb.from('aportes').select('*').eq('cliente_id', S.cliente.id).order('creado', { ascending: false }).limit(200);
+  S.aportes = ap.data || []; toast(msg); render();
+}
+
+const MAPA = [['BC', 0, 0], ['SON', 1, 0], ['CHH', 2, 0], ['COA', 3, 0], ['NL', 4, 0], ['BCS', 0, 1], ['SIN', 1, 1], ['DGO', 2, 1], ['ZAC', 3, 1], ['SLP', 4, 1], ['TAM', 5, 1], ['NAY', 1, 2], ['JAL', 2, 2], ['AGS', 3, 2], ['GTO', 4, 2], ['QRO', 5, 2], ['HGO', 6, 2], ['COL', 2, 3], ['MICH', 3, 3], ['MEX', 4, 3], ['CDMX', 5, 3], ['TLAX', 6, 3], ['VER', 7, 3], ['YUC', 9, 3], ['GRO', 4, 4], ['MOR', 5, 4], ['PUE', 6, 4], ['TAB', 8, 4], ['CAM', 9, 4], ['QROO', 9, 5], ['OAX', 6, 5], ['CHIS', 8, 5]];
+function vPoder() {
+  const ts = col('territorios'); const porEstado = {};
+  ts.forEach(t => (t.estados || []).forEach(e => porEstado[e] = t));
+  const grid = Array.from({ length: 6 }, (_, r) => Array.from({ length: 10 }, (_, c) => MAPA.find(m => m[1] === c && m[2] === r)));
+  const celdas = grid.flat().map(m => {
+    if (!m) return '<span></span>';
+    const t = porEstado[m[0]];
+    return t ? `<a class="s" href="#/territorio/${encodeURIComponent(t.id)}" style="background:${HEAT[t.calor || 0]};${(t.calor || 0) <= 1 ? 'color:#5F5F5F' : ''}" title="${esc(t.nombre)}">${m[0]}</a>` : `<span class="s">${m[0]}</span>`;
+  }).join('');
+  const sinMapa = ts.filter(t => !(t.estados || []).length);
+  const rel = [...col('relaciones')].sort((a, b) => (b.intensidad || 0) - (a.intensidad || 0) || (b.tendencia === 'sube') - (a.tendencia === 'sube')).slice(0, 6);
+  marco('poder', `
+  <h1 style="font-size:24px;font-weight:800">Mapa de poder</h1>
+  <div class="muted small" style="margin-top:4px">Dónde está el Grupo y qué tan caliente está cada lugar</div>
+  <div class="card"><div class="map">${celdas}</div>
+   <div class="legend">${[1, 2, 3, 4, 5].map(n => `<span><i style="background:${HEAT[n]}"></i>${['', 'tranquilo', 'atento', 'tenso', 'caliente', 'muy caliente'][n]}</span>`).join('')}</div></div>
+  ${sinMapa.map(t => `<a class="card" style="display:block;color:var(--ink)" href="#/territorio/${encodeURIComponent(t.id)}"><div class="row" style="justify-content:space-between"><b style="font-size:15px">${esc(t.nombre)}</b>${heat(t.calor || 0)}</div><div class="muted small" style="margin-top:4px">${esc(t.vigilar || '')}</div></a>`).join('')}
+  <h2 class="sec">Los conflictos más fuertes</h2>
+  <div class="card list" style="padding-top:2px;padding-bottom:2px">${rel.map(r => relItem(r)).join('') || '<div class="empty">Sin conflictos registrados.</div>'}</div>
+  <h2 class="sec">Todos los territorios</h2>
+  <div class="card list" style="padding-top:2px;padding-bottom:2px">${[...ts].sort((a, b) => (b.calor || 0) - (a.calor || 0)).map(t => `<a class="item" href="#/territorio/${encodeURIComponent(t.id)}"><div class="row" style="justify-content:space-between"><span style="font-weight:600">${esc(t.nombre)}</span>${heat(t.calor || 0)}</div></a>`).join('')}</div>
+  `);
+}
+function relItem(r) {
+  const tipo = { conflicto: 'contra', alianza: 'aliado con', negociacion: 'negocia con' }[r.tipo] || 'y';
+  return `<div class="item"><div class="row" style="justify-content:space-between;align-items:flex-start"><div class="title">${esc(r.a_nombre || r.a)} <span class="muted" style="font-weight:500">${tipo}</span> ${esc(r.b_nombre || r.b)}</div>${tend(r.tendencia)}</div>
+  <div style="margin-top:6px">${dots(r.intensidad || 0)}</div><div class="body" style="color:#444;margin-top:6px">${esc(r.nota || '')}</div>
+  ${(r.rehenes || []).length ? `<div class="small" style="margin-top:6px"><b>En juego:</b> ${esc(r.rehenes.join('; '))}</div>` : ''}${r.url ? `<a class="small" href="${esc(r.url)}" target="_blank" rel="noopener">Fuente →</a>` : ''}</div>`;
+}
+
+function vTerritorio(id) {
+  const t = get('territorios', id);
+  if (!t) return marco('poder', '<div class="card empty">No encontré ese territorio.</div>', ['#/poder', 'Mapa de poder']);
+  const n = t.niveles || {};
+  const rel = col('relaciones').filter(r => r.territorio === id).sort((a, b) => (b.intensidad || 0) - (a.intensidad || 0));
+  const al = col('alerts').filter(a => perteneceTerr(a, t)).slice(0, 8);
+  const act = col('actors').filter(a => a.territorio === id).sort((a, b) => (b.poder || 0) - (a.poder || 0));
+  const calTxt = ['', 'tranquilo', 'atento', 'tenso', 'caliente', 'muy caliente'][t.calor || 0] || '';
+  marco('poder', `
+  <div class="muted small" style="font-weight:600">Territorio · prioridad ${['', 'alta', 'media', 'baja'][t.prioridad] || '—'}</div>
+  <h1 style="font-size:30px;font-weight:800;margin-top:4px">${esc(t.nombre)}</h1>
+  <div class="row" style="margin-top:10px">${heat(t.calor || 0)}<b style="font-size:14px;color:${HEAT[t.calor || 0]}">${t.calor || 0} de 5 · ${calTxt}</b></div>
+  <div style="margin-top:10px">${(t.proyectos || []).map(p => `<span class="achip">${esc(p)}</span>`).join('')}</div>
+  <div class="card"><h2>Quién manda en cada nivel</h2>${['federal', 'estatal', 'municipal', 'local'].map(k => n[k] ? `<div class="tile"><div class="lab">${k}</div><div class="body">${esc(n[k])}</div></div>` : '').join('')}</div>
+  ${t.eleccion_2027 ? `<div class="card"><h2>Elección 2027</h2><p class="body" style="margin:8px 0 0">${esc(t.eleccion_2027)}</p></div>` : ''}
+  ${rel.length ? `<div class="card list" style="padding-bottom:2px"><h2>Conflictos aquí</h2>${rel.map(relItem).join('')}</div>` : ''}
+  <div class="card list" style="padding-bottom:2px"><h2>Notas recientes</h2>${al.length ? al.map(a => `<a class="item" href="#/alerta/${encodeURIComponent(a.id)}"><div class="row">${pill(a.tono)}<span class="title" style="flex:1;font-size:14px">${esc(a.titulo)}</span></div><div class="meta" style="margin-top:4px">${esc(cuando(pub(a)))} · ${tend(a.tendencia)}</div></a>`).join('') : '<div class="empty">Sin notas.</div>'}</div>
+  ${act.length ? `<div class="card list" style="padding-bottom:2px"><h2>Actores de aquí</h2>${act.map(actItem).join('')}</div>` : ''}
+  ${t.vigilar ? `<div class="card" style="border-left:4px solid var(--brand)"><h2>Qué vigilar</h2><p class="body" style="margin:8px 0 0">${esc(t.vigilar)}</p></div>` : ''}
+  `, ['#/poder', 'Mapa de poder']);
+}
+
+function actItem(a) {
+  const p = POST[a.postura] || POST.desconocido;
+  return `<a class="item" href="#/actor/${encodeURIComponent(a.id)}" style="display:flex;gap:12px;align-items:center"><span class="ava" aria-hidden="true">${esc(iniciales(a.nombre))}</span>
+  <div style="flex:1;min-width:0"><div class="title">${esc(a.nombre)}</div><div class="muted small" style="line-height:1.35">${esc(a.rol || '')}</div>
+  <div class="row" style="margin-top:5px;gap:8px"><span class="pill" style="background:${p[0]}">${p[1]}</span>${dots(a.poder || 0, '#1B1B1B')}</div></div>
+  <span class="muted small" style="flex:none">${esc(a.ultimo_fecha ? cuando(a.ultimo_fecha) : '')}</span></a>`;
+}
+function vActores() {
+  let a = [...col('actors')];
+  const q = S.actQ.trim().toLowerCase();
+  if (q) a = a.filter(x => (x.nombre + ' ' + (x.rol || '') + ' ' + (x.tipo || '')).toLowerCase().includes(q));
+  const f = S.actFiltro;
+  if (f === 'contra') a = a.filter(x => ['critico', 'hostil'].includes(x.postura));
+  if (f === 'aliados') a = a.filter(x => x.postura === 'aliado');
+  if (f === 'sin') a = a.filter(x => !x.postura || x.postura === 'desconocido');
+  if (f === 'medios') a = a.filter(x => ['Medio', 'Periodista'].includes(x.tipo));
+  a.sort((x, y) => (y.poder || 0) - (x.poder || 0) || String(x.nombre).localeCompare(y.nombre));
+  const chips = [['poder', 'Más poder'], ['contra', 'En contra'], ['aliados', 'Aliados'], ['sin', 'Sin definir'], ['medios', 'Medios']];
+  marco('actores', `
+  <h1 style="font-size:24px;font-weight:800">Actores</h1>
+  <div class="muted small" style="margin-top:2px">${col('actors').length} ${col('actors').length===1?'persona o institución':'personas e instituciones'} · ordenados por poder sobre el ${esc(S.cliente.id === 'prodi' ? 'Grupo' : 'cliente')}</div>
+  <input type="search" id="q" placeholder="Buscar persona, cargo o medio" value="${esc(S.actQ)}" style="margin-top:12px" aria-label="Buscar actor">
+  <div class="chips" style="margin-top:10px">${chips.map(([k, l]) => `<button class="chip ${f === k ? 'on' : ''}" data-f="${k}">${l}</button>`).join('')}</div>
+  <div class="card list" style="padding-top:2px;padding-bottom:2px">${a.map(actItem).join('') || '<div class="empty">Nadie con ese filtro.</div>'}</div>`);
+  document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { S.actFiltro = b.dataset.f; vActores(); });
+  const qi = $('#q'); qi.oninput = e => { S.actQ = e.target.value; const pos = e.target.selectionStart; vActores(); const n = $('#q'); n.focus(); n.setSelectionRange(pos, pos); };
+}
+function vActor(id) {
+  const a = get('actors', id);
+  if (!a) return marco('actores', '<div class="card empty">No encontré a ese actor.</div>', ['#/actores', 'Actores']);
+  const p = POST[a.postura] || POST.desconocido;
+  const rel = col('relaciones').filter(r => r.a === id || r.b === id);
+  const al = col('alerts').filter(x => (x.actores || []).includes(id));
+  const pend = S.aportes.find(x => x.tipo === 'postura' && x.registro_id === id && !x.procesado);
+  const puede = ['admin', 'editor'].includes(S.rol);
+  marco('actores', `
+  <div class="row" style="gap:14px"><span class="ava" style="width:60px;height:60px;border-radius:30px;font-size:22px">${esc(iniciales(a.nombre))}</span>
+  <div><h1 style="font-size:24px;font-weight:800;line-height:1.15">${esc(a.nombre)}</h1><div class="muted" style="font-size:14px;margin-top:4px">${esc(a.rol || '')}</div></div></div>
+  <div class="kpis">
+   <div class="kpi"><span>POSTURA</span><div style="font-weight:700;font-size:15px;color:${p[0]};margin-top:4px">${p[1][0] + p[1].slice(1).toLowerCase()}</div></div>
+   <div class="kpi"><span>PODER</span><div style="font-weight:700;font-size:15px;margin-top:4px">${a.poder || '—'} de 5</div></div>
+   <div class="kpi"><span>HUMOR</span><div style="font-weight:700;font-size:15px;margin-top:4px">${esc(a.humor?.tono || '—')}</div></div>
+  </div>
+  ${a.porque ? `<div class="card"><h2>Por qué importa</h2><p class="body" style="margin:8px 0 0">${esc(a.porque)}</p>${a.humor?.nota ? `<p class="body muted" style="margin:8px 0 0">${esc(a.humor.nota)}</p>` : ''}</div>` : ''}
+  ${a.ultimo_hecho ? `<div class="card"><h2>Lo último</h2><div class="muted small" style="margin-top:6px;font-weight:600">${esc(cuando(a.ultimo_fecha) || a.ultimo_fecha || '')}</div><p class="body" style="margin:4px 0 0">${esc(a.ultimo_hecho)}</p>${a.ultimo_url ? `<a class="small" href="${esc(a.ultimo_url)}" target="_blank" rel="noopener">Fuente →</a>` : ''}</div>` : ''}
+  ${a.antecedente_grupo ? `<div class="card" style="border-left:4px solid var(--riesgo)"><h2>Antecedente</h2><p class="body" style="margin:8px 0 0">${esc(a.antecedente_grupo)}</p></div>` : ''}
+  ${rel.length ? `<div class="card list" style="padding-bottom:2px"><h2>Con quién pelea o pacta</h2>${rel.map(relItem).join('')}</div>` : ''}
+  ${al.length ? `<div class="card list" style="padding-bottom:2px"><h2>Notas donde aparece</h2>${al.map(x => `<a class="item" href="#/alerta/${encodeURIComponent(x.id)}"><div class="row">${pill(x.tono)}<span class="title" style="flex:1;font-size:14px">${esc(x.titulo)}</span></div><div class="meta" style="margin-top:4px">${esc(cuando(pub(x)))}</div></a>`).join('')}</div>` : ''}
+  ${(a.empresas || []).length ? `<div class="card"><h2>Proyectos que toca</h2><div style="margin-top:6px">${a.empresas.map(e => `<a class="achip" href="#/proyecto/${encodeURIComponent(e)}">${esc(nombreEmp(e))}</a>`).join('')}</div></div>` : ''}
+  ${puede ? `<div class="card"><h2>Tu lectura</h2><p class="muted small" style="margin:4px 0 0">Si cambias la postura, el radar la respeta desde su siguiente corrida.${a.postura_manual ? ' Esta postura ya la fijó una persona.' : ''}</p>
+   <label class="small" style="display:block;margin-top:10px;font-weight:600">Postura<select id="post" style="margin-top:6px">${Object.entries(POST).map(([k, v]) => `<option value="${k}" ${(pend?.valor || a.postura) === k ? 'selected' : ''}>${v[1][0] + v[1].slice(1).toLowerCase()}</option>`).join('')}</select></label>
+   ${pend ? `<div class="small" style="margin-top:6px;color:var(--neg)">Cambio pendiente: ${esc(pend.valor)} (lo aplica el radar en su siguiente corrida)</div>` : ''}
+   <label class="small" style="display:block;margin-top:12px;font-weight:600">Nota privada<textarea id="nota" placeholder="Lo que sabes de esta persona que no sale en prensa" style="margin-top:6px"></textarea></label>
+   <button class="btn" style="margin-top:10px" id="gAct">Guardar</button>
+   ${S.aportes.filter(x => x.tipo === 'nota' && x.registro_id === id).map(n => `<div class="small" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line2)"><b>${esc(n.email.split('@')[0])}</b> · ${esc(hace(n.creado))}<br>${esc(n.texto)}</div>`).join('')}</div>` : ''}
+  `, ['#/actores', 'Actores']);
+  const g = $('#gAct'); if (g) g.onclick = async () => {
+    const v = $('#post').value, t = $('#nota').value.trim();
+    if (v !== a.postura && v !== pend?.valor) await sb.from('aportes').insert({ cliente_id: S.cliente.id, email: S.user.email, tipo: 'postura', coleccion: 'actors', registro_id: id, valor: v });
+    if (t) await sb.from('aportes').insert({ cliente_id: S.cliente.id, email: S.user.email, tipo: 'nota', coleccion: 'actors', registro_id: id, texto: t });
+    const ap = await sb.from('aportes').select('*').eq('cliente_id', S.cliente.id).order('creado', { ascending: false }).limit(200);
+    S.aportes = ap.data || []; toast('Guardado'); render();
+  };
+}
+
+function vProyectos() {
+  const cs = [...col('companies')].sort((a, b) => (a.orden || 99) - (b.orden || 99));
+  marco('mas', `<h1 style="font-size:24px;font-weight:800">Proyectos</h1><div class="card list" style="padding-top:2px;padding-bottom:2px">${cs.map(c => {
+    const al = col('alerts').filter(a => (a.empresas || []).includes(c.id)); const r = al.filter(a => a.tono === 'riesgo' || a.tono === 'negativa').length;
+    return `<a class="item" href="#/proyecto/${encodeURIComponent(c.id)}" style="display:flex;gap:10px;align-items:center"><div style="flex:1;min-width:0"><div class="title">${esc(c.nombre)}</div><div class="muted small">${esc(c.sector || '')}</div><div class="small" style="margin-top:4px">${al.length} ${al.length===1?'nota':'notas'}${r ? ` · <b style="color:var(--riesgo)">${r} negativas o de riesgo</b>` : ''}</div></div>${chev}</a>`;
+  }).join('')}</div>`, ['#/mas', 'Más']);
+}
+function vProyecto(id) {
+  const c = get('companies', id);
+  if (!c) return marco('mas', '<div class="card empty">No encontré ese proyecto.</div>', ['#/proyectos', 'Proyectos']);
+  const al = col('alerts').filter(a => (a.empresas || []).includes(id));
+  const act = col('actors').filter(a => (a.empresas || []).includes(id)).sort((a, b) => (b.poder || 0) - (a.poder || 0));
+  marco('mas', `<div class="muted small" style="font-weight:600">Proyecto</div><h1 style="font-size:26px;font-weight:800;margin-top:4px">${esc(c.nombre)}</h1><p class="body muted" style="margin:6px 0 0">${esc(c.sector || '')}</p>
+  <h2 class="sec">Notas</h2>${al.length ? al.map(a => alertaCard(a)).join('') : '<div class="card empty">Sin notas.</div>'}
+  ${act.length ? `<h2 class="sec">Actores que pueden ayudar o dañar</h2><div class="card list" style="padding-top:2px;padding-bottom:2px">${act.map(actItem).join('')}</div>` : ''}`, ['#/proyectos', 'Proyectos']);
+}
+
+function vFondo() {
+  const al = col('alerts').filter(a => ['baja', 'apagada', 'estable'].includes(a.tendencia) && ['negativa', 'riesgo'].includes(a.tono) && Date.now() - (fecha(pub(a)) || 0) > 5 * 86400e3);
+  marco('mas', `<h1 style="font-size:24px;font-weight:800">Temas de fondo</h1><p class="body muted" style="margin:6px 0 0">Asuntos viejos que hoy están quietos pero que un rival puede volver a sacar.</p>${al.map(a => alertaCard(a)).join('') || '<div class="card empty">Nada por ahora.</div>'}`, ['#/mas', 'Más']);
+}
+
+function vMas() {
+  const aj = S.ajustes; const puede = ['admin', 'editor'].includes(S.rol);
+  const tg = (k, t, s) => `<label class="toggle"><div style="flex:1"><div style="font-weight:600;font-size:15px">${t}</div><div class="muted small" style="margin-top:2px">${s}</div></div><input type="checkbox" class="sw" data-aj="${k}" ${aj[k] ? 'checked' : ''}></label>`;
+  const row = (h, t, s) => `<a class="item" href="${h}" style="display:flex;align-items:center;gap:12px"><div style="flex:1"><div style="font-weight:600;font-size:15px">${t}</div><div class="muted small" style="margin-top:2px">${s}</div></div>${chev}</a>`;
+  const ins = S.aportes.filter(x => x.tipo === 'instruccion');
+  marco('mas', `
+  <h1 style="font-size:24px;font-weight:800">Más</h1>
+  <h2 class="sec">Consultar</h2>
+  <div class="card list" style="padding-top:0;padding-bottom:0">${row('#/fondo', 'Temas de fondo', 'Asuntos que un rival puede reactivar')}${row('#/proyectos', 'Proyectos', `${col('companies').length} empresas y obras, con sus notas`)}</div>
+  <h2 class="sec">Síntesis por correo</h2>
+  <div class="card" style="padding-top:0;padding-bottom:0">${tg('manana', 'Síntesis de la mañana', 'Todos los días a las 7:30')}${tg('tarde', 'Síntesis de la tarde', 'Todos los días a las 19:30')}</div>
+  <h2 class="sec">Avisos</h2>
+  <div class="card" style="padding-top:0;padding-bottom:0">${tg('riesgo', 'Alertas de riesgo', 'En cuanto el radar las detecta')}${tg('negativas', 'Alertas negativas', 'Agrupadas cada 2 horas')}${tg('noche', 'Silencio de noche', 'De 23:00 a 6:00, salvo riesgo')}</div>
+  ${puede ? `<h2 class="sec">Enséñale al radar</h2>
+  <div class="card"><label class="small" style="font-weight:600;font-size:14px">Escribe como se lo dirías a una persona<textarea id="ins" placeholder="Ej.: no me interesan los resultados del Atlas; vigilen al alcalde de Zapopan" style="margin-top:8px"></textarea></label>
+   <button class="btn" style="margin-top:10px" id="gIns">Guardar instrucción</button>
+   ${ins.length ? `<div class="small muted" style="font-weight:700;margin-top:16px;letter-spacing:.4px">LO QUE LE HAN DICHO</div>${ins.map(i => `<div class="small" style="margin-top:8px;line-height:1.45">${esc(i.texto)} <span class="muted">· ${esc(i.email.split('@')[0])}, ${esc(hace(i.creado))} · ${i.procesado ? '✓ aprendido' : 'pendiente'}</span></div>`).join('')}` : ''}
+  </div>` : ''}
+  <h2 class="sec">Cuenta</h2>
+  <div class="card list" style="padding-top:0;padding-bottom:0"><div class="item"><div style="font-weight:600;font-size:15px">${esc(S.nombre)}</div><div class="muted small">${esc(S.user.email)} · ${esc({ admin: 'administra', editor: 'puede editar', lector: 'solo lectura' }[S.rol] || S.rol)}</div></div>
+   ${S.clientes.length > 1 ? `<button class="item" id="cli2" style="all:unset;display:block;padding:13px 0;border-bottom:1px solid var(--line2);cursor:pointer;width:100%"><b>Cambiar de cliente</b> <span class="muted small">(${esc(S.cliente.nombre)})</span></button>` : ''}
+   <button id="out" style="all:unset;display:block;padding:13px 0;cursor:pointer;color:var(--riesgo);font-weight:600">Cerrar sesión</button></div>
+  <div class="row" style="justify-content:center;margin-top:24px;opacity:.85"><img src="cco_mono.png" alt="" style="width:20px;height:20px"><span class="muted small">Panel Casanova · confidencial</span></div>`);
+  document.querySelectorAll('[data-aj]').forEach(i => i.onchange = async () => {
+    S.ajustes[i.dataset.aj] = i.checked;
+    const { error } = await sb.from('ajustes').upsert({ email: S.user.email, cliente_id: S.cliente.id, data: S.ajustes });
+    toast(error ? 'No se guardó' : 'Guardado');
+  });
+  const g = $('#gIns'); if (g) g.onclick = () => { const t = $('#ins').value.trim(); if (t) aportar({ tipo: 'instruccion', texto: t }, 'Instrucción guardada'); };
+  $('#out').onclick = () => sb.auth.signOut();
+  const c2 = $('#cli2'); if (c2) c2.onclick = elegirCliente;
+}
+
+function render() {
+  if (!S.user || !S.cliente) return;
+  const [, v, id] = (location.hash || '#/hoy').split('/');
+  const d = id ? decodeURIComponent(id) : null;
+  ({ hoy: vHoy, notas: vNotas, alerta: () => vAlerta(d), poder: vPoder, territorio: () => vTerritorio(d), actores: vActores, actor: () => vActor(d), mas: vMas, proyectos: vProyectos, proyecto: () => vProyecto(d), fondo: vFondo }[v] || vHoy)();
+}
+iniciar();
+</script>
+</body>
+</html>
