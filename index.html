@@ -611,58 +611,83 @@ const ROLES = { admin: ['Administra', 'Ve todo, edita y decide quién entra'], e
 async function vAccesos() {
   if (S.rol !== 'admin') return marco('mas', '<div class="card empty">Solo quien administra puede ver esto.</div>', ['#/mas', 'Más']);
   marco('mas', '<div class="center"><p class="muted">Cargando…</p></div>', ['#/mas', 'Más']);
-  const [{ data: ms, error }, { data: acc }] = await Promise.all([
-    sb.from('miembros').select('email,nombre,rol').eq('cliente_id', S.cliente.id).order('rol').order('email'),
-    sb.rpc('accesos', { c: S.cliente.id })
+  const yo = S.user.email.toLowerCase();
+  const { data: mias } = await sb.from('miembros').select('cliente_id').ilike('email', yo).eq('rol', 'admin');
+  const CL = S.clientes.filter(c => (c.tipo || 'crisis') === (S.cliente.tipo || 'crisis') && (mias || []).some(m => m.cliente_id === c.id));
+  const ids = CL.map(c => c.id);
+  const [{ data: ms, error }, ...accs] = await Promise.all([
+    sb.from('miembros').select('cliente_id,email,nombre,rol').in('cliente_id', ids),
+    ...ids.map(c => sb.rpc('accesos', { c }))
   ]);
   if (error) return toast('No se pudo cargar: ' + error.message);
-  const ult = Object.fromEntries((acc || []).map(a => [a.email, a.ultimo_acceso]));
-  const yo = S.user.email.toLowerCase();
+  const ult = {}; accs.forEach(r => (r.data || []).forEach(a => { if (a.ultimo_acceso && (!ult[a.email] || a.ultimo_acceso > ult[a.email])) ult[a.email] = a.ultimo_acceso; }));
+  const P = {}; (ms || []).forEach(m => { const p = (P[m.email] ||= { email: m.email, nombre: m.nombre, roles: {} }); p.roles[m.cliente_id] = m.rol; if (!p.nombre) p.nombre = m.nombre; });
+  const rolDe = p => { const r = [...new Set(Object.values(p.roles))]; return r.length === 1 ? r[0] : (r.includes('admin') ? 'admin' : r.includes('editor') ? 'editor' : 'lector'); };
+  const gente = Object.values(P).sort((x, y) => (x.email === yo ? -1 : y.email === yo ? 1 : (x.nombre || x.email).localeCompare(y.nombre || y.email)));
+  const caja = (email, c, on, dis) => `<label class="small" style="display:flex;align-items:center;gap:8px;padding:6px 0;cursor:${dis ? 'default' : 'pointer'}"><input type="checkbox" data-cli="${esc(c.id)}" ${on ? 'checked' : ''} ${dis ? 'disabled' : ''} style="width:18px;height:18px;accent-color:#9E3A3F;flex:none">${esc(c.nombre)}</label>`;
   marco('mas', `
   <h1 style="font-size:24px;font-weight:800">Personas y accesos</h1>
-  <div class="muted small" style="margin-top:4px">${esc(S.cliente.nombre)} · ${ms.length} ${ms.length === 1 ? 'persona' : 'personas'}</div>
-  <div class="card list" style="padding-top:2px;padding-bottom:2px">${ms.map(m => `
-   <div class="item" data-m="${esc(m.email)}">
-    <div class="row" style="gap:12px"><span class="ava">${esc(iniciales(m.nombre || m.email))}</span>
-     <div style="flex:1;min-width:0"><div class="title">${esc(m.nombre || m.email.split('@')[0])}${m.email === yo ? ' <span class="muted small">(tú)</span>' : ''}</div>
-      <div class="muted small" style="word-break:break-all">${esc(m.email)}</div>
-      <div class="muted small">${ult[m.email] ? 'Último acceso ' + esc(hace(ult[m.email])) : 'Todavía no entra'}</div></div></div>
-    <div class="row" style="margin-top:10px;gap:8px">
-     <select data-rol aria-label="Permiso de ${esc(m.email)}" style="flex:1">${Object.entries(ROLES).map(([k, v]) => `<option value="${k}" ${m.rol === k ? 'selected' : ''}>${v[0]}</option>`).join('')}</select>
-     ${m.email === yo ? '' : `<button class="btn ghost" data-quitar style="color:var(--riesgo);flex:none">Quitar acceso</button>`}
-    </div></div>`).join('')}
+  <div class="muted small" style="margin-top:4px">${gente.length} ${gente.length === 1 ? 'persona' : 'personas'} · palomea a qué clientes entra cada quien</div>
+  <div class="card list" style="padding-top:2px;padding-bottom:2px">${gente.map(p => { const r = rolDe(p); const mixto = new Set(Object.values(p.roles)).size > 1; return `
+   <div class="item" data-m="${esc(p.email)}">
+    <div class="row" style="gap:12px"><span class="ava">${esc(iniciales(p.nombre || p.email))}</span>
+     <div style="flex:1;min-width:0"><div class="title">${esc(p.nombre || p.email.split('@')[0])}${p.email === yo ? ' <span class="muted small">(tú)</span>' : ''}</div>
+      <div class="muted small" style="word-break:break-all">${esc(p.email)}</div>
+      <div class="muted small">${ult[p.email] ? 'Último acceso ' + esc(hace(ult[p.email])) : 'Todavía no entra'}</div></div></div>
+    <div style="margin-top:8px;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));column-gap:12px">${CL.map(c => caja(p.email, c, !!p.roles[c.id], p.email === yo)).join('')}</div>
+    <div class="row" style="margin-top:8px;gap:8px">
+     <select data-rol aria-label="Permiso de ${esc(p.email)}" style="flex:1" ${p.email === yo ? 'disabled' : ''}>${mixto ? '<option value="" selected>Permisos distintos por cliente</option>' : ''}${Object.entries(ROLES).map(([k, v]) => `<option value="${k}" ${!mixto && r === k ? 'selected' : ''}>${v[0]}</option>`).join('')}</select>
+     ${p.email === yo ? '' : `<button class="btn ghost" data-quitar style="color:var(--riesgo);flex:none">Quitar de todo</button>`}
+    </div></div>`; }).join('')}
   </div>
   <h2 class="sec">Dar acceso a alguien</h2>
   <form class="card" id="fAlta">
    <label class="small" style="font-weight:600;display:block">Nombre<input id="aNom" type="text" required style="width:100%;height:44px;margin-top:6px;border:1px solid #D6D1CB;border-radius:10px;padding:0 12px;font:400 15px Inter,sans-serif"></label>
    <label class="small" style="font-weight:600;display:block;margin-top:12px">Correo<input id="aMail" type="email" required style="margin-top:6px"></label>
-   <label class="small" style="font-weight:600;display:block;margin-top:12px">Qué puede hacer<select id="aRol" style="margin-top:6px">${Object.entries(ROLES).map(([k, v]) => `<option value="${k}" ${k === 'lector' ? 'selected' : ''}>${v[0]} · ${v[1]}</option>`).join('')}</select></label>
+   <label class="small" style="font-weight:600;display:block;margin-top:12px">Qué puede hacer<select id="aRol" style="margin-top:6px">${Object.entries(ROLES).map(([k, v]) => `<option value="${k}" ${k === 'editor' ? 'selected' : ''}>${v[0]} · ${v[1]}</option>`).join('')}</select></label>
+   <div class="small" style="font-weight:600;margin-top:12px">A qué clientes entra</div>
+   <div id="aCli" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));column-gap:12px">${CL.map(c => caja('', c, c.id === S.cliente.id, false)).join('')}</div>
    <button class="btn" style="margin-top:14px">Dar acceso</button>
-   <p class="muted small" style="margin:12px 0 0;line-height:1.5">La persona entra a https://panel.casanova.mx con su correo y recibe un enlace. Solo ve ${esc(S.cliente.nombre)}.</p>
+   <p class="muted small" style="margin:12px 0 0;line-height:1.5">No se manda correo al darla de alta. La persona entra a https://panel.casanova.mx, escribe su correo y ahí le llega el enlace. Con un solo acceso ve todos los clientes que le palomeaste y cambia entre ellos arriba.</p>
   </form>
   <div class="card"><h2>Qué puede hacer cada permiso</h2>${Object.values(ROLES).map(v => `<div class="tile"><div class="lab" style="width:96px">${v[0]}</div><div class="body">${v[1]}</div></div>`).join('')}</div>
   `, ['#/mas', 'Más']);
+  const err = m => /administrador/.test(m) ? 'Debe quedar al menos un administrador' : m;
   document.querySelectorAll('[data-m]').forEach(el => {
-    const email = el.dataset.m;
-    el.querySelector('[data-rol]').onchange = async e => {
-      const { error } = await sb.from('miembros').update({ rol: e.target.value }).eq('cliente_id', S.cliente.id).eq('email', email);
-      if (error) { toast(/administrador/.test(error.message) ? 'Debe quedar al menos un administrador' : 'No se cambió: ' + error.message); return vAccesos(); }
-      toast('Permiso actualizado'); if (email === yo) { S.rol = e.target.value; }
+    const email = el.dataset.m, p = P[email];
+    el.querySelectorAll('[data-cli]').forEach(cb => cb.onchange = async () => {
+      const c = cb.dataset.cli, nom = CL.find(x => x.id === c).nombre;
+      const { error } = cb.checked
+        ? await sb.from('miembros').insert({ cliente_id: c, email, nombre: p.nombre, rol: rolDe(p) })
+        : await sb.from('miembros').delete().eq('cliente_id', c).eq('email', email);
+      if (error) { toast('No se cambió: ' + err(error.message)); return vAccesos(); }
+      if (cb.checked) p.roles[c] = rolDe(p); else delete p.roles[c];
+      toast((cb.checked ? 'Ahora entra a ' : 'Ya no entra a ') + nom);
+      if (!Object.keys(p.roles).length) vAccesos();
+    });
+    const sel = el.querySelector('[data-rol]');
+    sel.onchange = async e => {
+      if (!e.target.value) return;
+      const { error } = await sb.from('miembros').update({ rol: e.target.value }).eq('email', email).in('cliente_id', Object.keys(p.roles));
+      if (error) { toast('No se cambió: ' + err(error.message)); return vAccesos(); }
+      toast('Permiso actualizado en todos sus clientes'); vAccesos();
     };
     const q = el.querySelector('[data-quitar]');
     if (q) q.onclick = async () => {
-      if (q.dataset.ok !== '1') { q.dataset.ok = '1'; q.textContent = '¿Seguro? Toca otra vez'; setTimeout(() => { if (q.isConnected) { q.dataset.ok = ''; q.textContent = 'Quitar acceso'; } }, 4000); return; }
-      const { error } = await sb.from('miembros').delete().eq('cliente_id', S.cliente.id).eq('email', email);
-      if (error) return toast('No se quitó: ' + error.message);
+      if (q.dataset.ok !== '1') { q.dataset.ok = '1'; q.textContent = '¿Seguro? Toca otra vez'; setTimeout(() => { if (q.isConnected) { q.dataset.ok = ''; q.textContent = 'Quitar de todo'; } }, 4000); return; }
+      const { error } = await sb.from('miembros').delete().eq('email', email).in('cliente_id', ids);
+      if (error) return toast('No se quitó: ' + err(error.message));
       toast('Acceso quitado'); vAccesos();
     };
   });
   $('#fAlta').onsubmit = async e => {
     e.preventDefault();
     const email = $('#aMail').value.trim().toLowerCase(), nombre = $('#aNom').value.trim(), rol = $('#aRol').value;
-    const { error } = await sb.from('miembros').insert({ cliente_id: S.cliente.id, email, nombre, rol });
-    if (error) return toast(/duplicate|llave duplicada/i.test(error.message) ? 'Ese correo ya tiene acceso' : 'No se dio acceso: ' + error.message);
-    toast('Acceso dado a ' + email); vAccesos();
+    const cls = [...document.querySelectorAll('#aCli [data-cli]:checked')].map(x => x.dataset.cli).filter(c => !P[email]?.roles[c]);
+    if (!cls.length) return toast(P[email] ? 'Ya tiene acceso a esos clientes' : 'Palomea al menos un cliente');
+    const { error } = await sb.from('miembros').insert(cls.map(cliente_id => ({ cliente_id, email, nombre, rol })));
+    if (error) return toast('No se dio acceso: ' + err(error.message));
+    toast(`Acceso dado a ${email} en ${cls.length} ${cls.length === 1 ? 'cliente' : 'clientes'}`); vAccesos();
   };
 }
 
