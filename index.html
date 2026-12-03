@@ -505,8 +505,6 @@ function vMas() {
   <h1 style="font-size:24px;font-weight:800">Más</h1>
   <h2 class="sec">Consultar</h2>
   <div class="card list" style="padding-top:0;padding-bottom:0">${row('#/fondo', 'Temas de fondo', 'Asuntos que un rival puede reactivar')}${row('#/proyectos', 'Proyectos', `${col('companies').length} empresas y obras, con sus notas`)}</div>
-  <h2 class="sec">Síntesis por correo</h2>
-  <div class="card" style="padding-top:0;padding-bottom:0">${tg('manana', 'Síntesis de la mañana', 'Todos los días a las 7:30')}${tg('tarde', 'Síntesis de la tarde', 'Todos los días a las 19:30')}</div>
   <h2 class="sec">Avisos</h2>
   <div class="card" style="padding-top:0;padding-bottom:0">${tg('riesgo', 'Alertas de riesgo', 'En cuanto el radar las detecta')}${tg('negativas', 'Alertas negativas', 'Agrupadas cada 2 horas')}${tg('noche', 'Silencio de noche', 'De 23:00 a 6:00, salvo riesgo')}</div>
   ${puede ? `<h2 class="sec">Enséñale al radar</h2>
