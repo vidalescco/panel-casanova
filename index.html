@@ -11,6 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="mexico.js"></script>
 <style>
 :root{--bg:#F6F4F1;--card:#fff;--line:#E3DFDA;--line2:#EEEAE5;--ink:#1B1B1B;--muted:#5F5F5F;--brand:#A0454B;--link:#7E3339;--riesgo:#C8102E;--neg:#8F5800;--pos:#2E7D4F;--neu:#5F6368}
 *{box-sizing:border-box}
@@ -65,9 +66,17 @@ nav.tabs a.on{color:var(--brand);font-weight:700}
 .bar{height:8px;background:#EEEAE5;border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--brand)}
 .dots{display:flex;gap:3px}.dots i{width:7px;height:7px;border-radius:4px;background:#E3DFDA;display:block}
 .dots i.f{background:var(--riesgo)}
-.map{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}
-.map .s{aspect-ratio:1;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:#5F5F5F;background:#ECE8E3}
-.map a.s{color:#fff}
+.mxmap{width:100%;height:auto;display:block}
+.mxmap path{fill:#E9E8E6;stroke:#fff;stroke-width:1.2;stroke-linejoin:round}
+.mxmap a path{cursor:pointer;transition:opacity .15s}
+.mxmap a:hover path,.mxmap a:focus path{opacity:.8}
+.mxmap a:focus{outline:none}
+.mxmap text{font:700 11px Inter,sans-serif;fill:#1B1B1B;pointer-events:none;paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}
+.poderGrid{display:grid;gap:12px}
+@media (min-width:900px){.app{max-width:1100px}nav.tabs .in{max-width:1100px}.poderGrid{grid-template-columns:1.6fr 1fr;align-items:start}.poderGrid>.card{margin-top:0}}
+.terrRow{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line2);color:var(--ink)}
+.terrRow:last-child{border-bottom:0}
+.terrRow .sq{width:14px;height:14px;border-radius:4px;flex:none}
 .tile{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line2)}
 .tile:last-child{border-bottom:0}
 .tile .lab{width:76px;flex:none;font-size:12px;font-weight:700;color:var(--link);text-transform:uppercase;letter-spacing:.4px;padding-top:2px}
@@ -102,7 +111,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const TONO = { riesgo: 'RIESGO', negativa: 'NEGATIVA', positiva: 'POSITIVA', neutral: 'NEUTRAL' };
 const TEND = { alza: '▲ Al alza', nueva: '● Nueva', estable: '■ Estable', baja: '▼ A la baja', apagada: '○ Apagada', sube: '▲ Sube' };
 const POST = { hostil: ['#C8102E', 'HOSTIL'], critico: ['#C8102E', 'CRÍTICO'], vigilante: ['#8F5800', 'VIGILANTE'], neutral: ['#5F6368', 'NEUTRAL'], aliado: ['#2E7D4F', 'ALIADO'], desconocido: ['#7A746E', 'SIN DEFINIR'] };
-const HEAT = ['#ECE8E3', '#EFD9BC', '#E5B97A', '#C9792B', '#B5452F', '#C8102E'];
+const HEAT = ['#E4E2DF', '#F2D4A0', '#E3A858', '#CC7A2E', '#B5452F', '#C8102E'];
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 
@@ -339,28 +348,36 @@ async function aportar(row, msg) {
   S.aportes = ap.data || []; toast(msg); render();
 }
 
-const MAPA = [['BC', 0, 0], ['SON', 1, 0], ['CHH', 2, 0], ['COA', 3, 0], ['NL', 4, 0], ['BCS', 0, 1], ['SIN', 1, 1], ['DGO', 2, 1], ['ZAC', 3, 1], ['SLP', 4, 1], ['TAM', 5, 1], ['NAY', 1, 2], ['JAL', 2, 2], ['AGS', 3, 2], ['GTO', 4, 2], ['QRO', 5, 2], ['HGO', 6, 2], ['COL', 2, 3], ['MICH', 3, 3], ['MEX', 4, 3], ['CDMX', 5, 3], ['TLAX', 6, 3], ['VER', 7, 3], ['YUC', 9, 3], ['GRO', 4, 4], ['MOR', 5, 4], ['PUE', 6, 4], ['TAB', 8, 4], ['CAM', 9, 4], ['QROO', 9, 5], ['OAX', 6, 5], ['CHIS', 8, 5]];
-function vPoder() {
-  const ts = col('territorios'); const porEstado = {};
-  ts.forEach(t => (t.estados || []).forEach(e => porEstado[e] = t));
-  const grid = Array.from({ length: 6 }, (_, r) => Array.from({ length: 10 }, (_, c) => MAPA.find(m => m[1] === c && m[2] === r)));
-  const celdas = grid.flat().map(m => {
-    if (!m) return '<span></span>';
-    const t = porEstado[m[0]];
-    return t ? `<a class="s" href="#/territorio/${encodeURIComponent(t.id)}" style="background:${HEAT[t.calor || 0]};${(t.calor || 0) <= 1 ? 'color:#5F5F5F' : ''}" title="${esc(t.nombre)}">${m[0]}</a>` : `<span class="s">${m[0]}</span>`;
+const CODIGO = { NL: 'nle', JAL: 'jal', CDMX: 'cmx', QRO: 'que', GTO: 'gua', TAB: 'tab', VER: 'ver', PUE: 'pue', OAX: 'oax', NAY: 'nay', MEX: 'mex', COA: 'coa', HGO: 'hid', BC: 'bcn', BCS: 'bcs', SON: 'son', CHH: 'chh', SIN: 'sin', DGO: 'dur', ZAC: 'zac', SLP: 'slp', TAM: 'tam', AGS: 'agu', COL: 'col', MICH: 'mic', TLAX: 'tla', YUC: 'yuc', GRO: 'gro', MOR: 'mor', CAM: 'cam', QROO: 'roo', CHIS: 'chp' };
+const NIVEL = ['', 'tranquilo', 'atento', 'tenso', 'caliente', 'muy caliente'];
+function mapaMexico(porSvg) {
+  const paths = window.MX.locations.map(l => {
+    const t = porSvg[l.id];
+    if (!t) return `<path d="${l.path}"><title>${esc(l.name)}</title></path>`;
+    return `<a href="#/territorio/${encodeURIComponent(t.id)}" aria-label="${esc(l.name)}: ${esc(t.nombre)}, ${NIVEL[t.calor || 0]}"><path d="${l.path}" style="fill:${HEAT[t.calor || 0]}"><title>${esc(l.name)} · ${NIVEL[t.calor || 0]}</title></path></a>`;
   }).join('');
+  return `<svg class="mxmap" viewBox="${window.MX.viewBox}" role="img" aria-label="Mapa de México por temperatura">${paths}</svg>`;
+}
+function vPoder() {
+  const ts = col('territorios'); const porSvg = {};
+  ts.forEach(t => (t.estados || []).forEach(e => { if (CODIGO[e]) porSvg[CODIGO[e]] = t; }));
+  const conMapa = [...ts].filter(t => (t.estados || []).length).sort((a, b) => (b.calor || 0) - (a.calor || 0) || (a.prioridad || 3) - (b.prioridad || 3));
   const sinMapa = ts.filter(t => !(t.estados || []).length);
   const rel = [...col('relaciones')].sort((a, b) => (b.intensidad || 0) - (a.intensidad || 0) || (b.tendencia === 'sube') - (a.tendencia === 'sube')).slice(0, 6);
   marco('poder', `
   <h1 style="font-size:24px;font-weight:800">Mapa de poder</h1>
-  <div class="muted small" style="margin-top:4px">Dónde está el Grupo y qué tan caliente está cada lugar</div>
-  <div class="card"><div class="map">${celdas}</div>
-   <div class="legend">${[1, 2, 3, 4, 5].map(n => `<span><i style="background:${HEAT[n]}"></i>${['', 'tranquilo', 'atento', 'tenso', 'caliente', 'muy caliente'][n]}</span>`).join('')}</div></div>
-  ${sinMapa.map(t => `<a class="card" style="display:block;color:var(--ink)" href="#/territorio/${encodeURIComponent(t.id)}"><div class="row" style="justify-content:space-between"><b style="font-size:15px">${esc(t.nombre)}</b>${heat(t.calor || 0)}</div><div class="muted small" style="margin-top:4px">${esc(t.vigilar || '')}</div></a>`).join('')}
+  <div class="muted small" style="margin-top:4px">Dónde está el Grupo y qué tan caliente está cada lugar. Toca un estado para ver quién manda ahí.</div>
+  <div class="poderGrid" style="margin-top:12px">
+   <div class="card">${mapaMexico(porSvg)}
+    <div class="legend">${[1, 2, 3, 4, 5].map(n => `<span><i style="background:${HEAT[n]}"></i>${NIVEL[n]}</span>`).join('')}<span><i style="background:#E9E8E6"></i>sin presencia</span></div>
+    <div class="muted" style="font-size:10px;margin-top:8px">Mapa base: SVG Maps (CC BY 4.0)</div></div>
+   <div class="card list" style="padding-top:2px;padding-bottom:2px">
+    ${conMapa.map(t => `<a class="terrRow" href="#/territorio/${encodeURIComponent(t.id)}"><span class="sq" style="background:${HEAT[t.calor || 0]}"></span><div style="flex:1;min-width:0"><div style="font-weight:600;font-size:15px">${esc(t.nombre)}</div><div class="muted small" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc((t.proyectos || []).join(' · '))}</div></div><span class="muted small" style="flex:none">${NIVEL[t.calor || 0]}</span></a>`).join('')}
+    ${sinMapa.map(t => `<a class="terrRow" href="#/territorio/${encodeURIComponent(t.id)}"><span class="sq" style="background:${HEAT[t.calor || 0]};border-radius:7px"></span><div style="flex:1;min-width:0"><div style="font-weight:600;font-size:15px">${esc(t.nombre)}</div><div class="muted small">Fuera del mapa</div></div><span class="muted small" style="flex:none">${NIVEL[t.calor || 0]}</span></a>`).join('')}
+   </div>
+  </div>
   <h2 class="sec">Los conflictos más fuertes</h2>
   <div class="card list" style="padding-top:2px;padding-bottom:2px">${rel.map(r => relItem(r)).join('') || '<div class="empty">Sin conflictos registrados.</div>'}</div>
-  <h2 class="sec">Todos los territorios</h2>
-  <div class="card list" style="padding-top:2px;padding-bottom:2px">${[...ts].sort((a, b) => (b.calor || 0) - (a.calor || 0)).map(t => `<a class="item" href="#/territorio/${encodeURIComponent(t.id)}"><div class="row" style="justify-content:space-between"><span style="font-weight:600">${esc(t.nombre)}</span>${heat(t.calor || 0)}</div></a>`).join('')}</div>
   `);
 }
 function relItem(r) {
