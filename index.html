@@ -732,9 +732,51 @@ function chipsPeriodo() {
    <div class="muted small" style="margin-top:6px">Mostrando: <b style="color:var(--ink)">${esc(etiquetaPeriodo())}</b></div>`;
 }
 function bindPeriodo(fn) { document.querySelectorAll('[data-per]').forEach(b => b.onclick = () => { S.periodo = b.dataset.per; fn(); }); const sel = $('#perSel'); if (sel) sel.onchange = () => { if (sel.value) { S.periodo = sel.value; fn(); } }; }
+const CANALES = [
+  ['instagram', 'Instagram', 'Redes sociales'], ['facebook', 'Facebook / Meta', 'Redes sociales'], ['x', 'X', 'Redes sociales'], ['tiktok', 'TikTok', 'Redes sociales'], ['youtube', 'YouTube', 'Redes sociales'], ['otras-redes', 'Otras redes', 'Redes sociales'],
+  ['impreso', 'Impreso', 'Prensa'], ['web', 'Web', 'Prensa'], ['radio', 'Radio', 'Radio'], ['tv', 'TV', 'TV']];
+const CANAL = Object.fromEntries(CANALES.map(([k, l, g]) => [k, { l, g }]));
+const GRUPOS_CANAL = ['Redes sociales', 'Prensa', 'Radio', 'TV'];
+function canalDe(p) {
+  const f = (p.formato || '').toLowerCase(), u = (p.url || '').toLowerCase();
+  const porF = { print: 'impreso', impreso: 'impreso', website: 'web', web: 'web', facebook: 'facebook', meta: 'facebook', instagram: 'instagram', x: 'x', twitter: 'x', tiktok: 'tiktok', youtube: 'youtube', radio: 'radio', tv: 'tv' }[f];
+  if (porF) return porF;
+  if (/instagram\.com/.test(u)) return 'instagram';
+  if (/facebook\.com|fb\.watch|threads\.net/.test(u)) return 'facebook';
+  if (/(^|\/\/|\.)(x|twitter)\.com/.test(u)) return 'x';
+  if (/tiktok\.com/.test(u)) return 'tiktok';
+  if (/youtube\.com|youtu\.be/.test(u)) return 'youtube';
+  return { impreso: 'impreso', radio: 'radio', tv: 'tv', redes: 'otras-redes' }[p.tipo] || 'web';
+}
+function porCanalCard(ps) {
+  if (!ps.length) return '';
+  const c = {}; ps.forEach(p => { const k = canalDe(p); (c[k] ||= { n: 0, v: 0 }); c[k].n++; c[k].v += p.valor || 0; });
+  const max = Math.max(...Object.values(c).map(o => o.n));
+  return `<div class="card"><h2>Por canal</h2>${GRUPOS_CANAL.map(g => { const ks = CANALES.filter(x => x[2] === g && c[x[0]]).map(x => x[0]); if (!ks.length) return '';
+    const n = ks.reduce((a, k) => a + c[k].n, 0), v = ks.reduce((a, k) => a + c[k].v, 0);
+    return `<div style="margin-top:14px"><div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line2);padding-bottom:4px"><b style="font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--marca,#9E3A3F)">${g}</b><span class="small"><b>${n}</b> · ${mxn(v)}</span></div>
+     ${ks.length > 1 || g === 'Prensa' || g === 'Redes sociales' ? ks.sort((a, b) => c[b].n - c[a].n).map(k => `<button data-canal="${k}" style="all:unset;cursor:pointer;display:grid;grid-template-columns:120px 1fr auto;gap:10px;align-items:center;padding:6px 0;width:100%"><span style="font-size:14px">${CANAL[k].l}</span><span class="bar" style="height:8px"><i style="width:${Math.round(c[k].n * 100 / max)}%"></i></span><span class="small" style="text-align:right;white-space:nowrap"><b>${c[k].n}</b> · ${mxn(c[k].v)}</span></button>`).join('') : ''}</div>`; }).join('')}</div>`;
+}
+function listaPorCanal(ps, abrir) {
+  const ord = (a, b) => (fecha(b.fecha) || 0) - (fecha(a.fecha) || 0);
+  const chev = '<svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#7E3339" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+  return GRUPOS_CANAL.map(g => {
+    const xs = ps.filter(p => CANAL[canalDe(p)].g === g); if (!xs.length) return '';
+    const v = xs.reduce((a, p) => a + (p.valor || 0), 0);
+    const ks = CANALES.filter(c => c[2] === g).map(c => c[0]).filter(k => xs.some(p => canalDe(p) === k));
+    const sub = ks.map(k => `${CANAL[k].l} ${xs.filter(p => canalDe(p) === k).length}`).join(' · ');
+    return `<details class="grp" data-gp="${g}" ${abrir || S.abiertosPub.has(g) ? 'open' : ''}><summary>${chev}
+     <div style="flex:1;min-width:0"><div style="font-weight:700;font-size:16px;font-family:Archivo,sans-serif">${g}</div>
+     <div class="muted small" style="margin-top:2px">${xs.length} ${xs.length === 1 ? 'publicación' : 'publicaciones'} · ${mxn(v)}${ks.length > 1 ? ' · ' + esc(sub) : ''}</div></div></summary>
+     <div style="padding:0 12px 12px;border-top:1px solid var(--line2)">${ks.map(k => { const ys = xs.filter(p => canalDe(p) === k).sort(ord); const lim = S.verTodo.has(k) ? ys.length : 20;
+       return `${ks.length > 1 ? `<div class="row" style="justify-content:space-between;margin-top:14px"><b style="font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:#9E3A3F">${CANAL[k].l}</b><span class="muted small">${ys.length} · ${mxn(ys.reduce((a, p) => a + (p.valor || 0), 0))}</span></div>` : ''}
+       ${ys.slice(0, lim).map(pubCard).join('')}${ys.length > lim ? `<button class="btn ghost" data-vermas="${k}" style="width:100%;margin-top:8px">Ver ${ys.length - lim} más de ${CANAL[k].l}</button>` : ''}`; }).join('')}</div></details>`;
+  }).join('');
+}
+function bindCanal() { document.querySelectorAll('[data-canal]').forEach(b => b.onclick = () => { S.pubFiltro.canal = b.dataset.canal; location.hash = '#/notas'; }); }
 function tagsPub(p) {
   const t = [];
-  t.push(`<span class="mtag">${esc((TIPO_PUB[p.tipo] || p.tipo || 'Nota').toUpperCase())}</span>`);
+  t.push(`<span class="mtag">${esc(CANAL[canalDe(p)].l.toUpperCase())}</span>`); if (p.tipo && !['nota', 'redes', 'impreso', 'radio', 'tv'].includes(p.tipo)) t.push(`<span class="mtag">${esc((TIPO_PUB[p.tipo] || p.tipo).toUpperCase())}</span>`);
   if (p.mensaje_clave) t.push('<span class="mtag" style="border-color:var(--pos);color:var(--pos)">MENSAJE CLAVE ✓</span>');
   if (p.vocero) t.push('<span class="mtag">VOCERO</span>');
   if ((p.testigos || []).length || p.testigo_url) t.push('<span class="mtag">TESTIGO</span>');
@@ -773,7 +815,7 @@ function vResumenMedios() {
    <div class="kpi"><b style="color:${neg ? 'var(--riesgo)' : 'var(--ink)'}">${neg}</b><span>negativas</span></div>
    <div class="kpi"><b>${ps.length ? Math.round(clave * 100 / ps.length) : 0}%</b><span>con mensaje clave</span></div>
   </div>
-  ${Object.keys(porTipo).length ? `<div class="card"><h2>Por tipo</h2><div class="medios" style="margin-top:10px">${Object.entries(porTipo).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<span class="mtag" style="font-size:12px;padding:4px 8px">${esc(TIPO_PUB[k] || k)}: ${n}</span>`).join('')}</div></div>` : ''}
+  ${porCanalCard(ps)}
   ${top.length ? `<div class="card list" style="padding-bottom:2px"><h2>Medios con más publicaciones</h2>${top.map(([k, o]) => `<div class="item" style="display:flex;justify-content:space-between;gap:12px"><span style="font-weight:600">${esc(k)}</span><span class="muted small" style="flex:none">${o.n} ${o.n === 1 ? 'publicación' : 'publicaciones'} · ${mxn(o.v)}</span></div>`).join('')}</div>` : ''}
   ${(() => { const anio = S.periodo.startsWith('y:') ? S.periodo.slice(2) : (S.periodo.startsWith('m:') ? S.periodo.slice(2, 6) : diaKey(new Date().toISOString()).slice(0, 4));
     const delAnio = col('publicaciones').filter(p => claveMes(p.fecha)?.startsWith(anio));
@@ -784,31 +826,34 @@ function vResumenMedios() {
     return `<div class="card"><h2>Acumulado ${anio} por mes</h2><div class="muted small" style="margin-top:2px">${tot.n} publicaciones · ${mxn(tot.v)} en el año</div>
      <div style="margin-top:10px">${Object.entries(porMes).sort().map(([k, o]) => `<button data-per="m:${k}" style="all:unset;cursor:pointer;display:grid;grid-template-columns:84px 1fr auto;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line2);width:100%"><span style="font-weight:600;font-size:14px">${MESES_L[+k.slice(5) - 1][0].toUpperCase() + MESES_L[+k.slice(5) - 1].slice(1, 3)}</span><span class="bar" style="height:10px"><i style="width:${Math.round(o.n * 100 / max)}%"></i></span><span class="small" style="text-align:right;white-space:nowrap"><b>${o.n}</b> · ${mxn(o.v)}</span></button>`).join('')}</div></div>`; })()}
   <h2 class="sec">Lo más reciente</h2>
-  ${ps.slice(0, 5).map(pubCard).join('') || '<div class="card empty">Todavía no hay publicaciones en este periodo. El radar busca una vez por semana; también puedes registrar una a mano en Más.</div>'}
+  ${ps.slice(0, 5).map(pubCard).join('') || '<div class="card empty">Todavía no hay publicaciones en este periodo. El radar busca todos los días; también puedes registrar una a mano en Más.</div>'}
   <p class="muted" style="font-size:11px;margin-top:14px;line-height:1.5">Alcance y valor publicitario son estimaciones del radar con base en el medio y el tipo de publicación; úsalas como referencia, no como cifra auditada.</p>`);
-  bindPeriodo(vResumenMedios);
+  bindPeriodo(vResumenMedios); bindCanal();
 }
-S.pubFiltro = S.pubFiltro || { tono: 'todas', tipo: '', camp: '' };
+S.pubFiltro = S.pubFiltro || { tono: 'todas', canal: '', camp: '' };
 function vPublicaciones() {
   const f = S.pubFiltro;
   let ps = pubs().filter(enPeriodo);
   if (f.tono !== 'todas') ps = ps.filter(p => p.tono === f.tono);
-  if (f.tipo) ps = ps.filter(p => (p.tipo || 'nota') === f.tipo);
+  if (f.canal) ps = ps.filter(p => { const k = canalDe(p); return k === f.canal || CANAL[k].g === f.canal; });
   if (f.camp) ps = ps.filter(p => p.campana === f.camp);
-  const grupos = {}; ps.forEach(p => (grupos[diaKey(p.fecha)] ||= []).push(p));
+  S.abiertosPub ||= new Set(); S.verTodo ||= new Set();
+  const abrir = !!f.canal || ps.length <= 15;
   marco('notas', `
   <div class="row" style="justify-content:space-between"><h1 style="font-size:24px;font-weight:800">Publicaciones</h1><a class="btn ghost" href="#/nueva-pub" style="display:inline-flex;align-items:center;height:38px;font-size:13px">+ Registrar</a></div>
   <div class="muted small" style="margin-top:4px">${esc(S.cliente.nombre)} · ${ps.length} en el periodo</div>
   ${chipsPeriodo()}
   <div class="chips" style="margin-top:8px">${[['todas', 'Todas'], ['positiva', 'Positivas'], ['neutral', 'Neutrales'], ['negativa', 'Negativas']].map(([k, l]) => `<button class="chip ${f.tono === k ? 'on' : ''}" data-tono="${k}">${l}</button>`).join('')}</div>
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">
-   <select id="fTipo" aria-label="Tipo"><option value="">Todos los tipos</option>${Object.entries(TIPO_PUB).map(([k, l]) => `<option value="${k}" ${f.tipo === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+   <select id="fTipo" aria-label="Canal"><option value="">Todos los canales</option>${GRUPOS_CANAL.map(g => { const ks = CANALES.filter(x => x[2] === g); return ks.length > 1 ? `<optgroup label="${g}"><option value="${g}" ${f.canal === g ? 'selected' : ''}>Todo ${g.toLowerCase()}</option>${ks.map(([k, l]) => `<option value="${k}" ${f.canal === k ? 'selected' : ''}>${l}</option>`).join('')}</optgroup>` : `<option value="${ks[0][0]}" ${f.canal === ks[0][0] ? 'selected' : ''}>${g}</option>`; }).join('')}</select>
    <select id="fCamp" aria-label="Campaña"><option value="">Todas las campañas</option>${col('campanas').map(c => `<option value="${esc(c.id)}" ${f.camp === c.id ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}</select>
   </div>
-  ${Object.keys(grupos).length ? Object.entries(grupos).map(([k, xs]) => `<h2 class="sec">${esc(diaLabel(k))}</h2>${xs.map(pubCard).join('')}`).join('') : '<div class="card empty">No hay publicaciones con esos filtros.</div>'}`);
+  ${ps.length ? listaPorCanal(ps, abrir) : '<div class="card empty">No hay publicaciones con esos filtros.</div>'}`);
   bindPeriodo(vPublicaciones);
+  document.querySelectorAll('details.grp[data-gp]').forEach(d => d.ontoggle = () => { d.open ? S.abiertosPub.add(d.dataset.gp) : S.abiertosPub.delete(d.dataset.gp); });
+  document.querySelectorAll('[data-vermas]').forEach(b => b.onclick = () => { S.verTodo.add(b.dataset.vermas); S.abiertosPub.add(CANAL[b.dataset.vermas].g); vPublicaciones(); });
   document.querySelectorAll('[data-tono]').forEach(b => b.onclick = () => { S.pubFiltro.tono = b.dataset.tono; vPublicaciones(); });
-  $('#fTipo').onchange = e => { S.pubFiltro.tipo = e.target.value; vPublicaciones(); };
+  $('#fTipo').onchange = e => { S.pubFiltro.canal = e.target.value; vPublicaciones(); };
   $('#fCamp').onchange = e => { S.pubFiltro.camp = e.target.value; vPublicaciones(); };
 }
 async function guardarReg(coleccion, id, data) {
@@ -973,9 +1018,10 @@ function vReporte() {
    <h1 style="font-size:26px;font-weight:800;margin-top:20px">Reporte de medios · ${esc(S.cliente.nombre)}</h1>
    <div class="muted">${esc(per)} · generado ${esc(cuando(new Date().toISOString()))}</div>
    <div class="kpis" style="grid-template-columns:repeat(4,1fr)"><div class="kpi"><b>${ps.length}</b><span>publicaciones</span></div><div class="kpi"><b style="font-size:18px">${mxn(v)}</b><span>valor estimado</span></div><div class="kpi"><b style="font-size:18px">${al ? num(al) : '—'}</b><span>alcance estimado</span></div><div class="kpi"><b>${ps.length ? Math.round(ps.filter(p => p.mensaje_clave).length * 100 / ps.length) : 0}%</b><span>mensaje clave</span></div></div>
+   ${porCanalCard(ps)}
    <table style="width:100%;border-collapse:collapse;margin-top:20px;font-size:12px">
-    <thead><tr style="text-align:left;border-bottom:2px solid #1B1B1B"><th style="padding:6px 4px">Fecha</th><th>Medio</th><th>Titular</th><th>Tipo</th><th>Tono</th><th>Clave</th><th style="text-align:right">Valor</th><th>Testigo</th></tr></thead>
-    <tbody>${ps.map(p => `<tr style="border-bottom:1px solid #E3DFDA;vertical-align:top"><td style="padding:6px 4px;white-space:nowrap">${esc(cuando(p.fecha).split(',')[0])}</td><td>${esc(p.medio || medioDe(p.url || '')?.nombre || '')}</td><td>${esc(p.titulo)}</td><td>${esc(TIPO_PUB[p.tipo] || p.tipo || '')}</td><td>${esc(p.tono || '')}</td><td>${p.mensaje_clave ? '✓' : ''}</td><td style="text-align:right;white-space:nowrap">${mxn(p.valor)}</td><td>${p.url ? `<a href="${esc(p.url)}">original</a>` : ''}${p.testigo_url ? ` · <a href="${esc(p.testigo_url)}">archivo</a>` : ''}${(p.testigos || []).length ? ' · 📎' : ''}</td></tr>`).join('')}</tbody>
+    <thead><tr style="text-align:left;border-bottom:2px solid #1B1B1B"><th style="padding:6px 4px">Fecha</th><th>Medio</th><th>Titular</th><th>Canal</th><th>Tono</th><th>Clave</th><th style="text-align:right">Valor</th><th>Testigo</th></tr></thead>
+    <tbody>${GRUPOS_CANAL.map(g => { const xs = ps.filter(p => CANAL[canalDe(p)].g === g).sort((a, b) => CANALES.findIndex(c => c[0] === canalDe(a)) - CANALES.findIndex(c => c[0] === canalDe(b)) || (fecha(b.fecha) || 0) - (fecha(a.fecha) || 0)); return xs.length ? `<tr><td colspan="8" style="padding:14px 4px 6px;font-weight:800;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:#9E3A3F;border-bottom:1px solid #9E3A3F">${g} · ${xs.length} · ${mxn(xs.reduce((a, p) => a + (p.valor || 0), 0))}</td></tr>` + xs.map(p => `<tr style="border-bottom:1px solid #E3DFDA;vertical-align:top"><td style="padding:6px 4px;white-space:nowrap">${esc(cuando(p.fecha).split(',')[0])}</td><td>${esc(p.medio || medioDe(p.url || '')?.nombre || '')}</td><td>${esc(p.titulo)}</td><td>${esc(CANAL[canalDe(p)].l)}</td><td>${esc(p.tono || '')}</td><td>${p.mensaje_clave ? '✓' : ''}</td><td style="text-align:right;white-space:nowrap">${mxn(p.valor)}</td><td>${p.url ? `<a href="${esc(p.url)}">original</a>` : ''}${p.testigo_url ? ` · <a href="${esc(p.testigo_url)}">archivo</a>` : ''}${(p.testigos || []).length ? ' · 📎' : ''}</td></tr>`).join('') : ''; }).join('')}</tbody>
    </table>
    <p class="muted" style="font-size:10px;margin-top:16px">Valor y alcance son estimaciones con base en el medio y el tipo de publicación. Panel Casanova · confidencial.</p>
   </div>`;
