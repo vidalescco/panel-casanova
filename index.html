@@ -185,6 +185,7 @@ function estadoRadar() {
   const r = get('runs', diaKey(new Date().toISOString())) || {};
   const w = r.ultimo, x = r.ultimo_x;
   const hora = v => { const d = fecha(v); if (!d) return ''; const m = mx(d); return `${m.getHours()}:${String(m.getMinutes()).padStart(2, '0')}`; };
+  if (!w && !x && esMedios()) { const rr = col('runs').map(r => r.ultimo).filter(Boolean).sort((p, q) => (fecha(q.ts) || 0) - (fecha(p.ts) || 0))[0]; return `<div class="estado"><span class="pt"></span><div>${rr ? `<b>Último barrido de medios:</b> ${esc(cuando(rr.ts))}. ${rr.nuevas || 0} publicaciones nuevas.` : 'El radar de medios hace un barrido completo una vez por semana, los lunes temprano. Todavía no corre el primero.'}</div></div>`; }
   if (!w && !x) { const ult = col('alerts').map(a => a._upd).sort().pop(); return `<div class="estado"><span class="pt"></span><div>Radar activo · última actualización ${esc(hace(ult))}</div></div>`; }
   const nuevas = (w?.nuevas || 0) + (x?.nuevas || 0), act = (w?.actualizadas || 0) + (x?.actualizadas || 0);
   const txt = nuevas ? `${nuevas} ${nuevas === 1 ? 'nota nueva' : 'notas nuevas'}` : 'Nada nuevo sobre el Grupo';
@@ -200,7 +201,9 @@ const ICON = {
   notas: '<path d="M4 4h16v16H4z"/><path d="M8 8h8M8 12h8M8 16h5"/>',
   poder: '<circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18"/>',
   actores: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16.5 14.6c2.6.2 4.4 2 5 5.4"/>',
-  mas: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>'
+  mas: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
+  campanas: '<path d="M3 11v2a1 1 0 0 0 1 1h3l5 4V6L7 10H4a1 1 0 0 0-1 1z"/><path d="M16 8a5 5 0 0 1 0 8"/><path d="M19 5a9 9 0 0 1 0 14"/>',
+  medios: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h10M7 12h10M7 16h6"/>'
 };
 const svg = (p, w = 22, sw = 1.8) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const chev = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9A938C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
@@ -225,7 +228,7 @@ async function iniciar() {
   const { data: { session } } = await sb.auth.getSession();
   if (!session) return pantallaAcceso();
   S.user = session.user;
-  const { data: cl } = await sb.from('clientes').select('id,nombre').eq('activo', true).order('nombre');
+  const { data: cl } = await sb.from('clientes').select('id,nombre,tipo,config').eq('activo', true).order('nombre');
   S.clientes = cl || [];
   if (!S.clientes.length) return pantallaSinAcceso();
   const pref = localStorage.getItem('panel.cliente');
@@ -271,7 +274,7 @@ function pantallaSinAcceso() {
 
 // ---------- marco ----------
 function marco(tab, inner, back) {
-  const tabs = [['hoy', 'Hoy'], ['notas', 'Notas'], ['poder', 'Poder'], ['actores', 'Actores'], ['mas', 'Más']];
+  const tabs = esMedios() ? [['hoy', 'Resumen'], ['notas', 'Notas'], ['campanas', 'Campañas'], ['medios', 'Medios'], ['mas', 'Más']] : [['hoy', 'Hoy'], ['notas', 'Notas'], ['poder', 'Poder'], ['actores', 'Actores'], ['mas', 'Más']];
   const head = back
     ? `<header class="top"><a class="back" href="${back[0]}">${backIco}${esc(back[1])}</a><span class="sp"></span></header>`
     : `<header class="top"><img class="logo" src="cco_logo.png" alt="Casanova Comunicación"><span class="sp"></span>
@@ -579,9 +582,9 @@ function vMas() {
   marco('mas', `
   <h1 style="font-size:24px;font-weight:800">Más</h1>
   <h2 class="sec">Consultar</h2>
-  <div class="card list" style="padding-top:0;padding-bottom:0">${row('#/fondo', 'Temas de fondo', 'Asuntos que un rival puede reactivar')}${row('#/proyectos', 'Proyectos', `${col('companies').length} empresas y obras, con sus notas`)}</div>
-  <h2 class="sec">Avisos</h2>
-  <div class="card" style="padding-top:0;padding-bottom:0">${tg('riesgo', 'Alertas de riesgo', 'En cuanto el radar las detecta')}${tg('negativas', 'Alertas negativas', 'Agrupadas cada 2 horas')}${tg('noche', 'Silencio de noche', 'De 23:00 a 6:00, salvo riesgo')}</div>
+  <div class="card list" style="padding-top:0;padding-bottom:0">${esMedios() ? row('#/reporte', 'Reporte para imprimir o PDF', 'Publicaciones, valor y testigos del periodo') + row('#/nueva-pub', 'Registrar publicación a mano', 'Impresos, TV, radio o algo que el radar no encontró') : row('#/fondo', 'Temas de fondo', 'Asuntos que un rival puede reactivar') + row('#/proyectos', 'Proyectos', `${col('companies').length} empresas y obras, con sus notas`)}</div>
+  ${esMedios() ? '' : `<h2 class="sec">Avisos</h2>
+  <div class="card" style="padding-top:0;padding-bottom:0">${tg('riesgo', 'Alertas de riesgo', 'En cuanto el radar las detecta')}${tg('negativas', 'Alertas negativas', 'Agrupadas cada 2 horas')}${tg('noche', 'Silencio de noche', 'De 23:00 a 6:00, salvo riesgo')}</div>`}
   ${puede ? `<h2 class="sec">Enséñale al radar</h2>
   <div class="card"><label class="small" style="font-weight:600;font-size:14px">Escribe como se lo dirías a una persona<textarea id="ins" placeholder="Ej.: no me interesan los resultados del Atlas; vigilen al alcalde de Zapopan" style="margin-top:8px"></textarea></label>
    <button class="btn" style="margin-top:10px" id="gIns">Guardar instrucción</button>
@@ -663,10 +666,272 @@ async function vAccesos() {
   };
 }
 
+
+// ================= Monitoreo de medios (clientes tipo "medios") =================
+const esMedios = () => S.cliente?.tipo === 'medios';
+const TIPO_PUB = { nota: 'Nota', entrevista: 'Entrevista', columna: 'Columna', resena: 'Reseña', mencion: 'Mención', redes: 'Redes', pauta: 'Pauta', tv: 'TV', radio: 'Radio', impreso: 'Impreso' };
+const TIPO_CAMP = { comunicado: 'Comunicado', evento: 'Evento', pauta: 'Pauta', lanzamiento: 'Lanzamiento', entrevista: 'Gestión de entrevista' };
+const mxn = n => (n || n === 0) ? '$' + Math.round(n).toLocaleString('es-MX') : '—';
+const num = n => (n || n === 0) ? Math.round(n).toLocaleString('es-MX') : '—';
+S.periodo = S.periodo || 'semana';
+function enPeriodo(p) {
+  const d = fecha(p.fecha || p.publicado || p._ts); if (!d) return S.periodo === 'todo';
+  const dias = { semana: 7, mes: 31, trimestre: 92, todo: 1e5 }[S.periodo];
+  return Date.now() - d < dias * 86400e3;
+}
+const pubs = () => [...col('publicaciones')].sort((a, b) => (fecha(b.fecha) || 0) - (fecha(a.fecha) || 0));
+const nombreCamp = id => get('campanas', id)?.nombre || '';
+function chipsPeriodo(fn) {
+  return `<div class="chips" style="margin-top:12px">${[['semana', 'Última semana'], ['mes', 'Último mes'], ['trimestre', '3 meses'], ['todo', 'Todo']].map(([k, l]) => `<button class="chip ${S.periodo === k ? 'on' : ''}" data-per="${k}">${l}</button>`).join('')}</div>`;
+}
+function bindPeriodo(fn) { document.querySelectorAll('[data-per]').forEach(b => b.onclick = () => { S.periodo = b.dataset.per; fn(); }); }
+function tagsPub(p) {
+  const t = [];
+  t.push(`<span class="mtag">${esc((TIPO_PUB[p.tipo] || p.tipo || 'Nota').toUpperCase())}</span>`);
+  if (p.mensaje_clave) t.push('<span class="mtag" style="border-color:var(--pos);color:var(--pos)">MENSAJE CLAVE ✓</span>');
+  if (p.vocero) t.push('<span class="mtag">VOCERO</span>');
+  if ((p.testigos || []).length || p.testigo_url) t.push('<span class="mtag">TESTIGO</span>');
+  return t.join(' ');
+}
+function pubCard(p) {
+  const m = p.url ? medioDe(p.url) : null;
+  return `<a class="alertcard ${esc(p.tono || '')}" href="#/pub/${encodeURIComponent(p.id)}">
+   <div class="row" style="justify-content:space-between">${pill(p.tono)}<span class="muted small">${esc(cuando(p.fecha))}</span></div>
+   <div class="title" style="margin-top:8px">${esc(p.titulo)}</div>
+   <div class="meta" style="margin-top:6px"><b style="color:var(--ink)">${esc(p.medio || m?.nombre || '')}</b>${m && esPeso(m) ? '<span class="mtag peso">DE PESO</span>' : ''}${p.campana ? `<span>· ${esc(nombreCamp(p.campana))}</span>` : ''}</div>
+   <div class="medios">${tagsPub(p)}${p.valor ? `<span style="margin-left:auto;font-weight:700;color:var(--ink)">${mxn(p.valor)}</span>` : ''}</div></a>`;
+}
+function vResumenMedios() {
+  const ps = pubs().filter(enPeriodo);
+  const valor = ps.reduce((a, p) => a + (p.valor || 0), 0), alcance = ps.reduce((a, p) => a + (p.alcance || 0), 0);
+  const pos = ps.filter(p => p.tono === 'positiva').length, neg = ps.filter(p => p.tono === 'negativa').length;
+  const clave = ps.filter(p => p.mensaje_clave).length;
+  const porTipo = {}; ps.forEach(p => porTipo[p.tipo || 'nota'] = (porTipo[p.tipo || 'nota'] || 0) + 1);
+  const porMedio = {}; ps.forEach(p => { const k = p.medio || (p.url ? medioDe(p.url)?.nombre : '') || 'Sin medio'; (porMedio[k] ||= { n: 0, v: 0 }); porMedio[k].n++; porMedio[k].v += p.valor || 0; });
+  const top = Object.entries(porMedio).sort((a, b) => b[1].n - a[1].n || b[1].v - a[1].v).slice(0, 6);
+  const cfg = S.cliente.config || {};
+  marco('hoy', `
+  <div class="muted small" style="font-weight:600">Monitoreo de medios${cfg.sector ? ' · ' + esc(cfg.sector) : ''}</div>
+  <h1 style="font-size:26px;font-weight:800;margin-top:2px">${esc(S.cliente.nombre)}</h1>
+  ${estadoRadar()}
+  ${cfg.pendiente ? `<div class="card" style="border-left:4px solid var(--neg)"><b>Falta configurar:</b> ${esc(cfg.pendiente)}</div>` : ''}
+  ${chipsPeriodo()}
+  <div class="kpis">
+   <div class="kpi"><b>${ps.length}</b><span>publicaciones</span></div>
+   <div class="kpi"><b style="font-size:20px">${mxn(valor)}</b><span>valor estimado</span></div>
+   <div class="kpi"><b style="font-size:20px">${alcance ? num(alcance) : '—'}</b><span>alcance estimado</span></div>
+  </div>
+  <div class="kpis">
+   <div class="kpi"><b style="color:var(--pos)">${ps.length ? Math.round(pos * 100 / ps.length) : 0}%</b><span>positivas</span></div>
+   <div class="kpi"><b style="color:${neg ? 'var(--riesgo)' : 'var(--ink)'}">${neg}</b><span>negativas</span></div>
+   <div class="kpi"><b>${ps.length ? Math.round(clave * 100 / ps.length) : 0}%</b><span>con mensaje clave</span></div>
+  </div>
+  ${Object.keys(porTipo).length ? `<div class="card"><h2>Por tipo</h2><div class="medios" style="margin-top:10px">${Object.entries(porTipo).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<span class="mtag" style="font-size:12px;padding:4px 8px">${esc(TIPO_PUB[k] || k)}: ${n}</span>`).join('')}</div></div>` : ''}
+  ${top.length ? `<div class="card list" style="padding-bottom:2px"><h2>Medios con más publicaciones</h2>${top.map(([k, o]) => `<div class="item row" style="justify-content:space-between;gap:12px"><span style="font-weight:600">${esc(k)}</span><span class="muted small" style="flex:none">${o.n} ${o.n === 1 ? 'publicación' : 'publicaciones'} · ${mxn(o.v)}</span></div>`).join('')}</div>` : ''}
+  <h2 class="sec">Lo más reciente</h2>
+  ${ps.slice(0, 5).map(pubCard).join('') || '<div class="card empty">Todavía no hay publicaciones en este periodo. El radar busca una vez por semana; también puedes registrar una a mano en Más.</div>'}
+  <p class="muted" style="font-size:11px;margin-top:14px;line-height:1.5">Alcance y valor publicitario son estimaciones del radar con base en el medio y el tipo de publicación; úsalas como referencia, no como cifra auditada.</p>`);
+  bindPeriodo(vResumenMedios);
+}
+S.pubFiltro = S.pubFiltro || { tono: 'todas', tipo: '', camp: '' };
+function vPublicaciones() {
+  const f = S.pubFiltro;
+  let ps = pubs().filter(enPeriodo);
+  if (f.tono !== 'todas') ps = ps.filter(p => p.tono === f.tono);
+  if (f.tipo) ps = ps.filter(p => (p.tipo || 'nota') === f.tipo);
+  if (f.camp) ps = ps.filter(p => p.campana === f.camp);
+  const grupos = {}; ps.forEach(p => (grupos[diaKey(p.fecha)] ||= []).push(p));
+  marco('notas', `
+  <div class="row" style="justify-content:space-between"><h1 style="font-size:24px;font-weight:800">Publicaciones</h1><a class="btn ghost" href="#/nueva-pub" style="display:inline-flex;align-items:center;height:38px;font-size:13px">+ Registrar</a></div>
+  <div class="muted small" style="margin-top:4px">${esc(S.cliente.nombre)} · ${ps.length} en el periodo</div>
+  ${chipsPeriodo()}
+  <div class="chips" style="margin-top:8px">${[['todas', 'Todas'], ['positiva', 'Positivas'], ['neutral', 'Neutrales'], ['negativa', 'Negativas']].map(([k, l]) => `<button class="chip ${f.tono === k ? 'on' : ''}" data-tono="${k}">${l}</button>`).join('')}</div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">
+   <select id="fTipo" aria-label="Tipo"><option value="">Todos los tipos</option>${Object.entries(TIPO_PUB).map(([k, l]) => `<option value="${k}" ${f.tipo === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+   <select id="fCamp" aria-label="Campaña"><option value="">Todas las campañas</option>${col('campanas').map(c => `<option value="${esc(c.id)}" ${f.camp === c.id ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}</select>
+  </div>
+  ${Object.keys(grupos).length ? Object.entries(grupos).map(([k, xs]) => `<h2 class="sec">${esc(diaLabel(k))}</h2>${xs.map(pubCard).join('')}`).join('') : '<div class="card empty">No hay publicaciones con esos filtros.</div>'}`);
+  bindPeriodo(vPublicaciones);
+  document.querySelectorAll('[data-tono]').forEach(b => b.onclick = () => { S.pubFiltro.tono = b.dataset.tono; vPublicaciones(); });
+  $('#fTipo').onchange = e => { S.pubFiltro.tipo = e.target.value; vPublicaciones(); };
+  $('#fCamp').onchange = e => { S.pubFiltro.camp = e.target.value; vPublicaciones(); };
+}
+async function guardarReg(coleccion, id, data) {
+  const { data: prev } = await sb.from('registros').select('data').eq('cliente_id', S.cliente.id).eq('coleccion', coleccion).eq('id', id).maybeSingle();
+  const merged = { ...(prev?.data || {}), ...data };
+  const row = { cliente_id: S.cliente.id, coleccion, id, data: merged, ts: merged.fecha ? new Date(merged.fecha.length === 10 ? merged.fecha + 'T12:00:00-06:00' : merged.fecha).toISOString() : new Date().toISOString(), updated_at: new Date().toISOString() };
+  const { error } = prev ? await sb.from('registros').update(row).eq('cliente_id', S.cliente.id).eq('coleccion', coleccion).eq('id', id) : await sb.from('registros').insert(row);
+  return error;
+}
+const slug = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
+async function vPub(id) {
+  const p = get('publicaciones', id);
+  if (!p) return marco('notas', '<div class="card empty">No encontré esa publicación.</div>', ['#/notas', 'Publicaciones']);
+  const m = p.url ? medioDe(p.url) : null;
+  const puede = ['admin', 'editor'].includes(S.rol);
+  const archivos = p.testigos || [];
+  marco('notas', `
+  <div class="row" style="gap:8px">${pill(p.tono)}${tagsPub(p)}</div>
+  <h1 style="font-size:22px;font-weight:800;line-height:1.25;margin-top:10px">${esc(p.titulo)}</h1>
+  <div class="meta" style="margin-top:8px"><b style="color:var(--ink)">${esc(p.medio || m?.nombre || '')}</b>${m ? tagsMedio(m) : ''}<span>${esc(cuando(p.fecha))}</span>${p.autor ? `<span>· ${esc(p.autor)}</span>` : ''}</div>
+  <div class="kpis">
+   <div class="kpi"><span>VALOR ESTIMADO</span><div style="font-weight:800;font-size:18px;margin-top:4px">${mxn(p.valor)}</div></div>
+   <div class="kpi"><span>ALCANCE</span><div style="font-weight:800;font-size:18px;margin-top:4px">${p.alcance ? num(p.alcance) : '—'}</div></div>
+   <div class="kpi"><span>CAMPAÑA</span><div style="font-weight:700;font-size:13px;margin-top:4px">${p.campana ? `<a href="#/campana/${encodeURIComponent(p.campana)}">${esc(nombreCamp(p.campana))}</a>` : 'Mención espontánea'}</div></div>
+  </div>
+  ${p.resumen ? `<div class="card"><h2>De qué trata</h2><p class="body" style="margin:8px 0 0">${esc(p.resumen)}</p></div>` : ''}
+  <div class="card"><h2>Cómo sale la marca</h2>
+   <div class="tile"><div class="lab">Mensaje</div><div class="body">${p.mensaje_clave ? '✓ Incluye el mensaje clave' : '✗ No incluye el mensaje clave'}${p.mensaje_nota ? ` · ${esc(p.mensaje_nota)}` : ''}</div></div>
+   <div class="tile"><div class="lab">Vocero</div><div class="body">${p.vocero ? '✓ ' + esc(typeof p.vocero === 'string' ? p.vocero : 'Sale el vocero') : '✗ No sale vocero'}</div></div>
+   <div class="tile"><div class="lab">Marca</div><div class="body">${esc(p.mencion || (p.menciona_marca === false ? 'Mención indirecta' : 'Mención directa'))}</div></div>
+   ${p.valor_base ? `<div class="tile"><div class="lab">Cálculo</div><div class="body muted">${esc(p.valor_base)}</div></div>` : ''}
+  </div>
+  <div class="card"><h2>Testigos</h2>
+   ${p.url ? `<a class="small" href="${esc(p.url)}" target="_blank" rel="noopener" style="display:block;word-break:break-all;margin-top:8px">Publicación original →</a>` : ''}
+   ${p.testigo_url ? `<a class="small" href="${esc(p.testigo_url)}" target="_blank" rel="noopener" style="display:block;margin-top:6px">Copia archivada (Internet Archive) →</a>` : ''}
+   <div id="archs" class="small" style="margin-top:8px">${archivos.length ? archivos.map(a => `<div data-arch="${esc(a)}" style="padding:6px 0">📎 ${esc(a.split('/').pop())} <span class="muted">(abriendo…)</span></div>`).join('') : '<span class="muted">Sin archivos de testigo todavía.</span>'}</div>
+   ${puede ? `<label class="small" style="display:block;margin-top:12px;font-weight:600">Subir testigo (PDF o imagen)<input type="file" id="fTest" accept="image/*,application/pdf" style="display:block;margin-top:6px"></label>` : ''}
+  </div>
+  ${puede ? `<div class="card"><h2>Corregir</h2>
+   <label class="small" style="display:block;margin-top:8px;font-weight:600">Tono<select id="eTono" style="margin-top:6px">${['positiva', 'neutral', 'negativa'].map(k => `<option ${p.tono === k ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
+   <label class="small" style="display:flex;gap:8px;align-items:center;margin-top:12px;font-weight:600"><input type="checkbox" id="eClave" ${p.mensaje_clave ? 'checked' : ''}> Incluye el mensaje clave</label>
+   <label class="small" style="display:block;margin-top:12px;font-weight:600">Campaña<select id="eCamp" style="margin-top:6px"><option value="">Mención espontánea</option>${col('campanas').map(c => `<option value="${esc(c.id)}" ${p.campana === c.id ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}</select></label>
+   <label class="small" style="display:block;margin-top:12px;font-weight:600">Valor estimado (MXN)<input type="number" id="eValor" value="${p.valor || ''}" style="width:100%;height:44px;margin-top:6px;border:1px solid #D6D1CB;border-radius:10px;padding:0 12px;font:400 15px Inter"></label>
+   <button class="btn" style="margin-top:12px" id="gPub">Guardar cambios</button></div>` : ''}
+  `, ['#/notas', 'Publicaciones']);
+  for (const el of document.querySelectorAll('[data-arch]')) {
+    const { data } = await sb.storage.from('testigos').createSignedUrl(el.dataset.arch, 3600);
+    el.innerHTML = data ? `📎 <a href="${esc(data.signedUrl)}" target="_blank" rel="noopener">${esc(el.dataset.arch.split('/').pop())}</a>` : `📎 ${esc(el.dataset.arch.split('/').pop())} <span class="muted">(no se pudo abrir)</span>`;
+  }
+  const ft = $('#fTest'); if (ft) ft.onchange = async () => {
+    const f = ft.files[0]; if (!f) return;
+    const path = `${S.cliente.id}/${id}/${Date.now()}-${f.name.replace(/[^\w.\-]+/g, '_')}`;
+    const { error } = await sb.storage.from('testigos').upload(path, f);
+    if (error) return toast('No se subió: ' + error.message);
+    const e2 = await guardarReg('publicaciones', id, { testigos: [...archivos, path] });
+    if (e2) return toast('Se subió, pero no se ligó: ' + e2.message);
+    toast('Testigo guardado'); await cargar(); vPub(id);
+  };
+  const g = $('#gPub'); if (g) g.onclick = async () => {
+    const e = await guardarReg('publicaciones', id, { tono: $('#eTono').value, mensaje_clave: $('#eClave').checked, campana: $('#eCamp').value || null, valor: Number($('#eValor').value) || null, revisado_por: S.user.email });
+    if (e) return toast('No se guardó: ' + e.message);
+    toast('Guardado'); await cargar(); vPub(id);
+  };
+}
+function vNuevaPub() {
+  marco('notas', `
+  <h1 style="font-size:22px;font-weight:800">Registrar publicación</h1>
+  <p class="muted small" style="margin:6px 0 0">Para impresos, TV, radio o cualquier nota que el radar no haya encontrado.</p>
+  <form class="card" id="fPub">
+   ${campo('pTit', 'Titular o descripción', 'text', true)}
+   ${campo('pMed', 'Medio', 'text', true)}
+   <label class="small" style="display:block;margin-top:12px;font-weight:600">Tipo<select id="pTipo" style="margin-top:6px">${Object.entries(TIPO_PUB).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></label>
+   ${campo('pFecha', 'Fecha', 'date', true, new Date().toISOString().slice(0, 10))}
+   ${campo('pUrl', 'Liga (si hay)', 'url')}
+   <label class="small" style="display:block;margin-top:12px;font-weight:600">Tono<select id="pTono" style="margin-top:6px"><option>positiva</option><option selected>neutral</option><option>negativa</option></select></label>
+   <label class="small" style="display:block;margin-top:12px;font-weight:600">Campaña<select id="pCamp" style="margin-top:6px"><option value="">Mención espontánea</option>${col('campanas').map(c => `<option value="${esc(c.id)}">${esc(c.nombre)}</option>`).join('')}</select></label>
+   <label class="small" style="display:flex;gap:8px;align-items:center;margin-top:12px;font-weight:600"><input type="checkbox" id="pClave"> Incluye el mensaje clave</label>
+   ${campo('pValor', 'Valor estimado en MXN (opcional)', 'number')}
+   <label class="small" style="display:block;margin-top:12px;font-weight:600">Testigo (PDF o imagen)<input type="file" id="pArch" accept="image/*,application/pdf" style="display:block;margin-top:6px"></label>
+   <button class="btn" style="margin-top:14px">Guardar publicación</button>
+  </form>`, ['#/notas', 'Publicaciones']);
+  $('#fPub').onsubmit = async e => {
+    e.preventDefault(); const b = e.target.querySelector('button'); b.disabled = true;
+    const fechaV = $('#pFecha').value, tit = $('#pTit').value.trim();
+    const id = `${fechaV}-${slug($('#pMed').value)}-${slug(tit).slice(0, 30)}`;
+    const data = { titulo: tit, medio: $('#pMed').value.trim(), tipo: $('#pTipo').value, fecha: fechaV, url: $('#pUrl').value.trim() || null, tono: $('#pTono').value, campana: $('#pCamp').value || null, mensaje_clave: $('#pClave').checked, valor: Number($('#pValor').value) || null, origen: 'manual', registrado_por: S.user.email };
+    const f = $('#pArch').files[0];
+    if (f) { const path = `${S.cliente.id}/${id}/${Date.now()}-${f.name.replace(/[^\w.\-]+/g, '_')}`; const { error } = await sb.storage.from('testigos').upload(path, f); if (!error) data.testigos = [path]; else toast('El testigo no se subió: ' + error.message); }
+    const err = await guardarReg('publicaciones', id, data);
+    b.disabled = false;
+    if (err) return toast('No se guardó: ' + err.message);
+    toast('Publicación registrada'); await cargar(); location.hash = '#/pub/' + encodeURIComponent(id);
+  };
+}
+function campo(id, label, type, req, val) { return `<label class="small" style="display:block;margin-top:12px;font-weight:600">${label}<input id="${id}" type="${type}" ${req ? 'required' : ''} ${val ? `value="${esc(val)}"` : ''} style="display:block;width:100%;box-sizing:border-box;height:44px;margin-top:6px;border:1px solid #D6D1CB;border-radius:10px;padding:0 12px;font:400 15px Inter,sans-serif;background:#fff"></label>`; }
+function vCampanas() {
+  const cs = [...col('campanas')].sort((a, b) => (fecha(b.fecha) || 0) - (fecha(a.fecha) || 0));
+  const puede = ['admin', 'editor'].includes(S.rol);
+  marco('campanas', `
+  <div class="row" style="justify-content:space-between"><h1 style="font-size:24px;font-weight:800">Campañas</h1>${puede ? '<a class="btn ghost" href="#/nueva-camp" style="display:inline-flex;align-items:center;height:38px;font-size:13px">+ Nueva</a>' : ''}</div>
+  <div class="muted small" style="margin-top:4px">Comunicados, eventos y pautas de Casanova para ${esc(S.cliente.nombre)}. El radar busca la cobertura de cada una.</div>
+  ${cs.map(c => { const ps = col('publicaciones').filter(p => p.campana === c.id); const v = ps.reduce((a, p) => a + (p.valor || 0), 0);
+    return `<a class="alertcard" href="#/campana/${encodeURIComponent(c.id)}" style="border-left-color:var(--brand)"><div class="row" style="justify-content:space-between"><span class="mtag">${esc((TIPO_CAMP[c.tipo] || c.tipo || '').toUpperCase())}</span><span class="muted small">${esc(cuando(c.fecha))}</span></div>
+    <div class="title" style="margin-top:8px">${esc(c.nombre)}</div><div class="medios"><b style="color:var(--ink)">${ps.length} ${ps.length === 1 ? 'publicación' : 'publicaciones'}</b> · ${mxn(v)} · ${ps.filter(p => p.mensaje_clave).length} con mensaje clave</div></a>`; }).join('') || '<div class="card empty">Todavía no hay campañas. Da de alta el próximo comunicado, evento o pauta para que el radar mida su cobertura.</div>'}`);
+}
+function vCampana(id) {
+  const c = get('campanas', id);
+  if (!c) return marco('campanas', '<div class="card empty">No encontré esa campaña.</div>', ['#/campanas', 'Campañas']);
+  const ps = pubs().filter(p => p.campana === id);
+  const v = ps.reduce((a, p) => a + (p.valor || 0), 0);
+  marco('campanas', `
+  <span class="mtag">${esc((TIPO_CAMP[c.tipo] || c.tipo || '').toUpperCase())}</span>
+  <h1 style="font-size:24px;font-weight:800;margin-top:8px">${esc(c.nombre)}</h1>
+  <div class="muted small" style="margin-top:4px">${esc(cuando(c.fecha))}${c.fin ? ' al ' + esc(cuando(c.fin)) : ''}${c.lugar ? ' · ' + esc(c.lugar) : ''}</div>
+  <div class="kpis"><div class="kpi"><b>${ps.length}</b><span>publicaciones</span></div><div class="kpi"><b style="font-size:20px">${mxn(v)}</b><span>valor estimado</span></div><div class="kpi"><b>${ps.length ? Math.round(ps.filter(p => p.mensaje_clave).length * 100 / ps.length) : 0}%</b><span>con mensaje clave</span></div></div>
+  ${c.mensaje_clave ? `<div class="card"><h2>Mensaje clave</h2><p class="body" style="margin:8px 0 0">${esc(c.mensaje_clave)}</p>${c.voceros ? `<p class="body muted" style="margin:6px 0 0">Voceros: ${esc(c.voceros)}</p>` : ''}</div>` : ''}
+  ${c.descripcion ? `<div class="card"><h2>Descripción</h2><p class="body" style="margin:8px 0 0">${esc(c.descripcion)}</p></div>` : ''}
+  <h2 class="sec">Cobertura</h2>${ps.map(pubCard).join('') || '<div class="card empty">Sin publicaciones todavía. El radar las busca en su barrido semanal.</div>'}`, ['#/campanas', 'Campañas']);
+}
+function vNuevaCamp() {
+  marco('campanas', `
+  <h1 style="font-size:22px;font-weight:800">Nueva campaña</h1>
+  <form class="card" id="fCampN">
+   ${campo('cNom', 'Nombre (ej. Lanzamiento EQS 2027)', 'text', true)}
+   <label class="small" style="display:block;margin-top:12px;font-weight:600">Tipo<select id="cTipo" style="margin-top:6px">${Object.entries(TIPO_CAMP).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></label>
+   ${campo('cFecha', 'Fecha de inicio o de envío', 'date', true, new Date().toISOString().slice(0, 10))}
+   ${campo('cFin', 'Fecha de fin (si aplica)', 'date')}
+   ${campo('cLugar', 'Lugar (si es evento)', 'text')}
+   <label class="small" style="display:block;margin-top:12px;font-weight:600">Mensaje clave<textarea id="cMsg" style="margin-top:6px" placeholder="La idea que queremos que salga en las notas"></textarea></label>
+   ${campo('cVoc', 'Voceros', 'text')}
+   ${campo('cPal', 'Palabras para buscar (separadas por coma)', 'text')}
+   <label class="small" style="display:block;margin-top:12px;font-weight:600">Descripción<textarea id="cDesc" style="margin-top:6px"></textarea></label>
+   <button class="btn" style="margin-top:14px">Guardar campaña</button>
+  </form>`, ['#/campanas', 'Campañas']);
+  $('#fCampN').onsubmit = async e => {
+    e.preventDefault();
+    const nombre = $('#cNom').value.trim(), id = `${$('#cFecha').value}-${slug(nombre)}`;
+    const err = await guardarReg('campanas', id, { nombre, tipo: $('#cTipo').value, fecha: $('#cFecha').value, fin: $('#cFin').value || null, lugar: $('#cLugar').value.trim() || null, mensaje_clave: $('#cMsg').value.trim(), voceros: $('#cVoc').value.trim(), palabras: $('#cPal').value.split(',').map(x => x.trim()).filter(Boolean), descripcion: $('#cDesc').value.trim(), creado_por: S.user.email });
+    if (err) return toast('No se guardó: ' + err.message);
+    toast('Campaña guardada'); await cargar(); location.hash = '#/campana/' + encodeURIComponent(id);
+  };
+}
+function vMediosCliente() {
+  const ps = pubs().filter(enPeriodo);
+  const t = {}; ps.forEach(p => { const m = p.url ? medioDe(p.url) : null; const k = p.medio || m?.nombre || 'Sin medio'; (t[k] ||= { n: 0, v: 0, a: 0, pos: 0, neg: 0, m }); t[k].n++; t[k].v += p.valor || 0; t[k].a += p.alcance || 0; if (p.tono === 'positiva') t[k].pos++; if (p.tono === 'negativa') t[k].neg++; });
+  const rows = Object.entries(t).sort((a, b) => b[1].n - a[1].n || b[1].v - a[1].v);
+  marco('medios', `
+  <h1 style="font-size:24px;font-weight:800">Medios</h1>
+  <div class="muted small" style="margin-top:4px">Dónde salió ${esc(S.cliente.nombre)} en el periodo</div>
+  ${chipsPeriodo()}
+  <div class="card list" style="padding-top:2px;padding-bottom:2px">${rows.map(([k, o]) => `<div class="item"><div class="row" style="justify-content:space-between"><span class="title">${esc(k)} ${o.m ? tagsMedio(o.m) : ''}</span><b>${o.n}</b></div><div class="muted small" style="margin-top:4px">${mxn(o.v)} · ${o.pos} positivas${o.neg ? ` · <span style="color:var(--riesgo)">${o.neg} negativas</span>` : ''}${o.a ? ' · alcance ' + num(o.a) : ''}</div></div>`).join('') || '<div class="empty">Sin publicaciones en el periodo.</div>'}</div>`);
+  bindPeriodo(vMediosCliente);
+}
+function vReporte() {
+  const ps = pubs().filter(enPeriodo);
+  const v = ps.reduce((a, p) => a + (p.valor || 0), 0), al = ps.reduce((a, p) => a + (p.alcance || 0), 0);
+  const per = { semana: 'Última semana', mes: 'Último mes', trimestre: 'Últimos 3 meses', todo: 'Todo el histórico' }[S.periodo];
+  $('#root').innerHTML = `<style>@media print{.noprint{display:none!important}body{background:#fff}.app{padding:0}}</style>
+  <div style="max-width:820px;margin:0 auto;padding:24px;background:#fff;min-height:100vh">
+   <div class="noprint row" style="justify-content:space-between;margin-bottom:16px"><a class="back" href="#/mas">${backIco}Más</a><div class="row">${chipsPeriodo()}<button class="btn" onclick="window.print()">Imprimir / PDF</button></div></div>
+   <img src="cco_logo.png" alt="Casanova Comunicación" style="width:170px">
+   <h1 style="font-size:26px;font-weight:800;margin-top:20px">Reporte de medios · ${esc(S.cliente.nombre)}</h1>
+   <div class="muted">${esc(per)} · generado ${esc(cuando(new Date().toISOString()))}</div>
+   <div class="kpis" style="grid-template-columns:repeat(4,1fr)"><div class="kpi"><b>${ps.length}</b><span>publicaciones</span></div><div class="kpi"><b style="font-size:18px">${mxn(v)}</b><span>valor estimado</span></div><div class="kpi"><b style="font-size:18px">${al ? num(al) : '—'}</b><span>alcance estimado</span></div><div class="kpi"><b>${ps.length ? Math.round(ps.filter(p => p.mensaje_clave).length * 100 / ps.length) : 0}%</b><span>mensaje clave</span></div></div>
+   <table style="width:100%;border-collapse:collapse;margin-top:20px;font-size:12px">
+    <thead><tr style="text-align:left;border-bottom:2px solid #1B1B1B"><th style="padding:6px 4px">Fecha</th><th>Medio</th><th>Titular</th><th>Tipo</th><th>Tono</th><th>Clave</th><th style="text-align:right">Valor</th><th>Testigo</th></tr></thead>
+    <tbody>${ps.map(p => `<tr style="border-bottom:1px solid #E3DFDA;vertical-align:top"><td style="padding:6px 4px;white-space:nowrap">${esc(cuando(p.fecha).split(',')[0])}</td><td>${esc(p.medio || medioDe(p.url || '')?.nombre || '')}</td><td>${esc(p.titulo)}</td><td>${esc(TIPO_PUB[p.tipo] || p.tipo || '')}</td><td>${esc(p.tono || '')}</td><td>${p.mensaje_clave ? '✓' : ''}</td><td style="text-align:right;white-space:nowrap">${mxn(p.valor)}</td><td>${p.url ? `<a href="${esc(p.url)}">original</a>` : ''}${p.testigo_url ? ` · <a href="${esc(p.testigo_url)}">archivo</a>` : ''}${(p.testigos || []).length ? ' · 📎' : ''}</td></tr>`).join('')}</tbody>
+   </table>
+   <p class="muted" style="font-size:10px;margin-top:16px">Valor y alcance son estimaciones con base en el medio y el tipo de publicación. Panel Casanova · confidencial.</p>
+  </div>`;
+  bindPeriodo(vReporte);
+}
+
 function render() {
   if (!S.user || !S.cliente) return;
   const [, v, id] = (location.hash || '#/hoy').split('/');
   const d = id ? decodeURIComponent(id) : null;
+  if (esMedios()) return ({ hoy: vResumenMedios, notas: vPublicaciones, pub: () => vPub(d), 'nueva-pub': vNuevaPub, campanas: vCampanas, campana: () => vCampana(d), 'nueva-camp': vNuevaCamp, medios: vMediosCliente, reporte: vReporte, mas: vMas, accesos: vAccesos }[v] || vResumenMedios)();
   ({ hoy: vHoy, notas: vNotas, alerta: () => vAlerta(d), poder: vPoder, territorio: () => vTerritorio(d), actores: vActores, actor: () => vActor(d), mas: vMas, proyectos: vProyectos, proyecto: () => vProyecto(d), fondo: vFondo, accesos: vAccesos }[v] || vHoy)();
 }
 iniciar();
