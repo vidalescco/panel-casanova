@@ -514,6 +514,7 @@ function vMas() {
    <button class="btn" style="margin-top:10px" id="gIns">Guardar instrucción</button>
    ${ins.length ? `<div class="small muted" style="font-weight:700;margin-top:16px;letter-spacing:.4px">LO QUE LE HAN DICHO</div>${ins.map(i => `<div class="small" style="margin-top:8px;line-height:1.45">${esc(i.texto)} <span class="muted">· ${esc(i.email.split('@')[0])}, ${esc(hace(i.creado))} · ${i.procesado ? '✓ aprendido' : 'pendiente'}</span></div>`).join('')}` : ''}
   </div>` : ''}
+  ${S.rol === 'admin' ? `<h2 class="sec">Administrar</h2><div class="card list" style="padding-top:0;padding-bottom:0">${row('#/accesos', 'Personas y accesos', 'Quién puede entrar a ' + S.cliente.nombre + ' y qué puede hacer')}</div>` : ''}
   <h2 class="sec">Cuenta</h2>
   <div class="card list" style="padding-top:0;padding-bottom:0"><div class="item"><div style="font-weight:600;font-size:15px">${esc(S.nombre)}</div><div class="muted small">${esc(S.user.email)} · ${esc({ admin: 'administra', editor: 'puede editar', lector: 'solo lectura' }[S.rol] || S.rol)}</div></div>
    ${S.clientes.length > 1 ? `<button class="item" id="cli2" style="all:unset;display:block;padding:13px 0;border-bottom:1px solid var(--line2);cursor:pointer;width:100%"><b>Cambiar de cliente</b> <span class="muted small">(${esc(S.cliente.nombre)})</span></button>` : ''}
@@ -529,11 +530,71 @@ function vMas() {
   const c2 = $('#cli2'); if (c2) c2.onclick = elegirCliente;
 }
 
+
+const ROLES = { admin: ['Administra', 'Ve todo, edita y decide quién entra'], editor: ['Edita', 'Ve todo, califica notas, cambia posturas y le enseña al radar'], lector: ['Solo lectura', 'Ve el panel pero no cambia nada'] };
+async function vAccesos() {
+  if (S.rol !== 'admin') return marco('mas', '<div class="card empty">Solo quien administra puede ver esto.</div>', ['#/mas', 'Más']);
+  marco('mas', '<div class="center"><p class="muted">Cargando…</p></div>', ['#/mas', 'Más']);
+  const [{ data: ms, error }, { data: acc }] = await Promise.all([
+    sb.from('miembros').select('email,nombre,rol').eq('cliente_id', S.cliente.id).order('rol').order('email'),
+    sb.rpc('accesos', { c: S.cliente.id })
+  ]);
+  if (error) return toast('No se pudo cargar: ' + error.message);
+  const ult = Object.fromEntries((acc || []).map(a => [a.email, a.ultimo_acceso]));
+  const yo = S.user.email.toLowerCase();
+  marco('mas', `
+  <h1 style="font-size:24px;font-weight:800">Personas y accesos</h1>
+  <div class="muted small" style="margin-top:4px">${esc(S.cliente.nombre)} · ${ms.length} ${ms.length === 1 ? 'persona' : 'personas'}</div>
+  <div class="card list" style="padding-top:2px;padding-bottom:2px">${ms.map(m => `
+   <div class="item" data-m="${esc(m.email)}">
+    <div class="row" style="gap:12px"><span class="ava">${esc(iniciales(m.nombre || m.email))}</span>
+     <div style="flex:1;min-width:0"><div class="title">${esc(m.nombre || m.email.split('@')[0])}${m.email === yo ? ' <span class="muted small">(tú)</span>' : ''}</div>
+      <div class="muted small" style="word-break:break-all">${esc(m.email)}</div>
+      <div class="muted small">${ult[m.email] ? 'Último acceso ' + esc(hace(ult[m.email])) : 'Todavía no entra'}</div></div></div>
+    <div class="row" style="margin-top:10px;gap:8px">
+     <select data-rol aria-label="Permiso de ${esc(m.email)}" style="flex:1">${Object.entries(ROLES).map(([k, v]) => `<option value="${k}" ${m.rol === k ? 'selected' : ''}>${v[0]}</option>`).join('')}</select>
+     ${m.email === yo ? '' : `<button class="btn ghost" data-quitar style="color:var(--riesgo);flex:none">Quitar acceso</button>`}
+    </div></div>`).join('')}
+  </div>
+  <h2 class="sec">Dar acceso a alguien</h2>
+  <form class="card" id="fAlta">
+   <label class="small" style="font-weight:600;display:block">Nombre<input id="aNom" type="text" required style="width:100%;height:44px;margin-top:6px;border:1px solid #D6D1CB;border-radius:10px;padding:0 12px;font:400 15px Inter,sans-serif"></label>
+   <label class="small" style="font-weight:600;display:block;margin-top:12px">Correo<input id="aMail" type="email" required style="margin-top:6px"></label>
+   <label class="small" style="font-weight:600;display:block;margin-top:12px">Qué puede hacer<select id="aRol" style="margin-top:6px">${Object.entries(ROLES).map(([k, v]) => `<option value="${k}" ${k === 'lector' ? 'selected' : ''}>${v[0]} · ${v[1]}</option>`).join('')}</select></label>
+   <button class="btn" style="margin-top:14px">Dar acceso</button>
+   <p class="muted small" style="margin:12px 0 0;line-height:1.5">La persona entra a https://panel.casanova.mx con su correo y recibe un enlace. Solo ve ${esc(S.cliente.nombre)}.</p>
+  </form>
+  <div class="card"><h2>Qué puede hacer cada permiso</h2>${Object.values(ROLES).map(v => `<div class="tile"><div class="lab" style="width:96px">${v[0]}</div><div class="body">${v[1]}</div></div>`).join('')}</div>
+  `, ['#/mas', 'Más']);
+  document.querySelectorAll('[data-m]').forEach(el => {
+    const email = el.dataset.m;
+    el.querySelector('[data-rol]').onchange = async e => {
+      const { error } = await sb.from('miembros').update({ rol: e.target.value }).eq('cliente_id', S.cliente.id).eq('email', email);
+      if (error) { toast(/administrador/.test(error.message) ? 'Debe quedar al menos un administrador' : 'No se cambió: ' + error.message); return vAccesos(); }
+      toast('Permiso actualizado'); if (email === yo) { S.rol = e.target.value; }
+    };
+    const q = el.querySelector('[data-quitar]');
+    if (q) q.onclick = async () => {
+      if (q.dataset.ok !== '1') { q.dataset.ok = '1'; q.textContent = '¿Seguro? Toca otra vez'; setTimeout(() => { if (q.isConnected) { q.dataset.ok = ''; q.textContent = 'Quitar acceso'; } }, 4000); return; }
+      const { error } = await sb.from('miembros').delete().eq('cliente_id', S.cliente.id).eq('email', email);
+      if (error) return toast('No se quitó: ' + error.message);
+      toast('Acceso quitado'); vAccesos();
+    };
+  });
+  $('#fAlta').onsubmit = async e => {
+    e.preventDefault();
+    const email = $('#aMail').value.trim().toLowerCase(), nombre = $('#aNom').value.trim(), rol = $('#aRol').value;
+    const { error } = await sb.from('miembros').insert({ cliente_id: S.cliente.id, email, nombre, rol });
+    if (error) return toast(/duplicate|llave duplicada/i.test(error.message) ? 'Ese correo ya tiene acceso' : 'No se dio acceso: ' + error.message);
+    toast('Acceso dado a ' + email); vAccesos();
+  };
+}
+
 function render() {
   if (!S.user || !S.cliente) return;
   const [, v, id] = (location.hash || '#/hoy').split('/');
   const d = id ? decodeURIComponent(id) : null;
-  ({ hoy: vHoy, notas: vNotas, alerta: () => vAlerta(d), poder: vPoder, territorio: () => vTerritorio(d), actores: vActores, actor: () => vActor(d), mas: vMas, proyectos: vProyectos, proyecto: () => vProyecto(d), fondo: vFondo }[v] || vHoy)();
+  ({ hoy: vHoy, notas: vNotas, alerta: () => vAlerta(d), poder: vPoder, territorio: () => vTerritorio(d), actores: vActores, actor: () => vActor(d), mas: vMas, proyectos: vProyectos, proyecto: () => vProyecto(d), fondo: vFondo, accesos: vAccesos }[v] || vHoy)();
 }
 iniciar();
 </script>
