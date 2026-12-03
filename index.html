@@ -170,7 +170,7 @@ function tagsMedio(m) {
   return `${esPeso(m) ? '<span class="mtag peso">DE PESO</span>' : ''}${m.linea === 'critico' ? '<span class="mtag critico">CRÍTICO</span>' : ''}${m.linea === 'afin' ? '<span class="mtag afin">AFÍN</span>' : ''}`;
 }
 function lineaMedios(a) {
-  const ms = mediosDe(a); if (!ms.length) return '';
+  const ms = mediosDe(a); if (!ms.length && !(a.portada || []).length) return '';
   const pr = ms.filter(m => m.tipo !== 'cuenta'), cu = ms.length - pr.length;
   const peso = ms.filter(esPeso).length, cri = ms.filter(m => m.linea === 'critico').length;
   const partes = [];
@@ -178,6 +178,7 @@ function lineaMedios(a) {
   if (cu) partes.push(`${cu} ${cu === 1 ? 'cuenta' : 'cuentas'} en X`);
   if (peso) partes.push(`<span class="mtag peso">${peso} DE PESO</span>`);
   if (cri) partes.push(`<span class="mtag critico">${cri} ${cri === 1 ? 'CRÍTICO' : 'CRÍTICOS'}</span>`);
+  if ((a.portada || []).length) partes.unshift(`<span class="mtag" style="background:#1B1B1B;color:#fff;border-color:#1B1B1B">EN PORTADA</span>`);
   return `<div class="medios">${partes.join(' ')}</div>`;
 }
 function estadoRadar() {
@@ -379,7 +380,7 @@ function vAlerta(id) {
    ${L.segundo_orden ? `<p class="body" style="margin:8px 0 0"><b>Cómo puede salpicar:</b> ${esc(L.segundo_orden)}</p>` : ''}
    ${L.ventana ? `<p class="body" style="margin:8px 0 0"><b>Hasta cuándo vigilar:</b> ${esc(L.ventana)}</p>` : ''}</div>` : ''}
   ${(a.actores || []).length || (a.empresas || []).length ? `<div class="card"><h2>Quiénes y qué proyectos</h2><div style="margin-top:6px">${(a.actores || []).map(x => `<a class="achip" href="#/actor/${encodeURIComponent(x)}">${esc(nombreAct(x))}</a>`).join('')}${(a.empresas || []).map(x => `<a class="achip" style="background:#F6F4F1" href="#/proyecto/${encodeURIComponent(x)}">${esc(nombreEmp(x))}</a>`).join('')}</div></div>` : ''}
-  <div class="card"><h2>Dónde se publicó</h2>${lineaMedios(a)}<div style="margin-top:8px">${urlsDe(a).map(u => { const m = medioDe(u) || {}; return `<div class="fuente"><div style="flex:1;min-width:0"><div style="font-weight:600;font-size:14px">${esc(m.nombre || u)} ${tagsMedio(m)}</div><div class="muted small">${esc([m.alcance, m.tipo === 'cuenta' ? 'cuenta en X' : ''].filter(Boolean).join(' · '))}</div><a class="small" href="${esc(u)}" target="_blank" rel="noopener" style="word-break:break-all">${esc(u.replace(/^https?:\/\/(www\.)?/, '').slice(0, 80))}</a></div></div>`; }).join('')}</div>${a.autor ? `<div class="muted small" style="margin-top:8px">También: ${esc(a.autor)}</div>` : ''}</div>
+  <div class="card"><h2>Dónde se publicó</h2>${lineaMedios(a)}${(a.portada || []).length ? `<div style="margin-top:10px;padding:10px 12px;background:#1B1B1B;color:#fff;border-radius:10px;font-size:14px;line-height:1.45"><b>En portada:</b> ${a.portada.map(esc).join(' · ')}</div>` : ''}<div style="margin-top:8px">${urlsDe(a).map(u => { const m = medioDe(u) || {}; return `<div class="fuente"><div style="flex:1;min-width:0"><div style="font-weight:600;font-size:14px">${esc(m.nombre || u)} ${tagsMedio(m)}</div><div class="muted small">${esc([m.alcance, m.tipo === 'cuenta' ? 'cuenta en X' : ''].filter(Boolean).join(' · '))}</div><a class="small" href="${esc(u)}" target="_blank" rel="noopener" style="word-break:break-all">${esc(u.replace(/^https?:\/\/(www\.)?/, '').slice(0, 80))}</a></div></div>`; }).join('')}</div>${a.autor ? `<div class="muted small" style="margin-top:8px">También: ${esc(a.autor)}</div>` : ''}</div>
   ${puede ? `<div class="card"><h2>¿Te sirvió?</h2><p class="muted small" style="margin:4px 0 0">El radar aprende de esto en su siguiente corrida.</p>
    <div class="chips" style="margin-top:10px;flex-wrap:wrap">${[['util', 'Útil'], ['grave', 'Más grave'], ['menos', 'Menos grave'], ['ruido', 'Es ruido']].map(([k, l]) => `<button class="chip ${misCal.some(c => c.valor === k) ? 'on' : ''}" data-cal="${k}">${l}</button>`).join('')}</div>
    <label class="small" style="display:block;margin-top:14px;font-weight:600">Nota para el radar o el equipo<textarea id="nota" placeholder="Lo que sabes de esto que no sale en prensa" style="margin-top:6px"></textarea></label>
