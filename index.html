@@ -189,7 +189,7 @@ function estadoRadar() {
   const r = get('runs', diaKey(new Date().toISOString())) || {};
   const w = r.ultimo, x = r.ultimo_x;
   const hora = v => { const d = fecha(v); if (!d) return ''; const m = mx(d); return `${m.getHours()}:${String(m.getMinutes()).padStart(2, '0')}`; };
-  if (!w && !x && esMedios()) { const rr = col('runs').map(r => r.ultimo).filter(Boolean).sort((p, q) => (fecha(q.ts) || 0) - (fecha(p.ts) || 0))[0]; return `<div class="estado"><span class="pt"></span><div>${rr ? `<b>Último barrido de medios:</b> ${esc(cuando(rr.ts))}. ${rr.nuevas || 0} publicaciones nuevas.` : 'El radar de medios hace un barrido todos los días a las 6:43. Todavía no corre el primero.'}</div></div>`; }
+  if (!w && !x && esMedios()) { const rr = col('runs').map(r => r.ultimo).filter(Boolean).sort((p, q) => (fecha(q.ts) || 0) - (fecha(p.ts) || 0))[0]; return `<div class="estado"><span class="pt"></span><div>${rr ? `<b>Último barrido de medios:</b> ${esc(cuando(rr.ts))}. ${rr.nuevas || 0} publicaciones nuevas.` : 'El radar de medios hace un barrido todos los días a las 7:00. Todavía no corre el primero.'}</div></div>`; }
   if (!w && !x) { const ult = col('alerts').map(a => a._upd).sort().pop(); return `<div class="estado"><span class="pt"></span><div>Radar activo · última actualización ${esc(hace(ult))}</div></div>`; }
   const nuevas = (w?.nuevas || 0) + (x?.nuevas || 0), act = (w?.actualizadas || 0) + (x?.actualizadas || 0);
   const txt = nuevas ? `${nuevas} ${nuevas === 1 ? 'nota nueva' : 'notas nuevas'}` : 'Nada nuevo sobre el Grupo';
