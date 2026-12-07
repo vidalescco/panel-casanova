@@ -149,6 +149,10 @@ function diaLabel(k) {
   const d = new Date(k + 'T12:00:00-06:00'); return `${DIAS[d.getDay()][0].toUpperCase() + DIAS[d.getDay()].slice(1)} ${d.getDate()} de ${MESES[d.getMonth()]}`;
 }
 const pub = a => a.publicado || a.ts;
+// ventana de "fresco": 48 h; en lunes 72 h para incluir el fin de semana
+const VENT = () => (new Date().getDay() === 1 ? 72 : 48) * 3600e3;
+const fresca = a => Date.now() - (fecha(pub(a)) || 0) < VENT();
+const tendDe = a => (a.tendencia === 'nueva' && !fresca(a)) ? 'estable' : a.tendencia;
 const col = c => S.data[c] || [];
 const get = (c, id) => col(c).find(x => x.id === id);
 const nombreAct = id => get('actors', id)?.nombre || id;
@@ -298,7 +302,7 @@ function elegirCliente() {
 // ---------- vistas ----------
 function alertaCard(a, extra = '') {
   return `<a class="alertcard ${esc(a.tono || '')}" href="#/alerta/${encodeURIComponent(a.id)}">
-   <div class="row" style="justify-content:space-between">${pill(a.tono)}${tend(a.tendencia)}</div>
+   <div class="row" style="justify-content:space-between">${pill(a.tono)}${tend(tendDe(a))}</div>
    <div class="title" style="margin-top:8px">${esc(a.titulo)}</div>
    <div class="meta" style="margin-top:6px">${a.pega_a ? `<span>Pega a: <b style="color:var(--ink)">${esc(a.pega_a)}</b></span>` : ''}<span>${esc(cuando(pub(a)))} · ${esc(hace(pub(a)))}</span></div>${lineaMedios(a)}${extra}</a>`;
 }
@@ -307,7 +311,12 @@ function vHoy() {
   const al = col('alerts');
   const ahora = Date.now();
   const recientes = al.filter(a => ahora - (fecha(a.ts) || fecha(pub(a)) || 0) < 48 * 3600e3);
-  const urg = al.filter(a => ['riesgo', 'negativa'].includes(a.tono) && ['alza', 'nueva'].includes(a.tendencia)).slice(0, 5);
+  const ordPub = (x, y) => (fecha(pub(y)) || 0) - (fecha(pub(x)) || 0);
+  const urg = al.filter(a => fresca(a) && (['riesgo', 'negativa'].includes(a.tono) || a.nivel === 'rojo')).sort(ordPub).slice(0, 5);
+  const frescas = al.filter(a => fresca(a) && !urg.includes(a)).sort(ordPub);
+  const abiertos = al.filter(a => !fresca(a) && ['riesgo', 'negativa'].includes(a.tono) && ['alza', 'nueva', 'estable'].includes(a.tendencia) && Date.now() - (fecha(pub(a)) || 0) < 45 * 86400e3).sort(ordPub).slice(0, 6);
+  const runHoy = get('runs', diaKey(new Date().toISOString()));
+  const revisado = runHoy?.ultimo?.ts ? cuando(runHoy.ultimo.ts).split(', ').pop() : '';
   const nHoy = al.filter(a => diaKey(pub(a)) === diaKey(new Date().toISOString())).length;
   const run = get('runs', diaKey(new Date().toISOString()));
   const ult = col('alerts').map(a => a._upd).sort().pop();
@@ -323,7 +332,9 @@ function vHoy() {
     <div class="kpi"><b>${nHoy}</b><span>notas de hoy</span></div>
   </div>
   <h2 class="sec">Lo urgente de hoy</h2>
-  ${urg.length ? urg.map(a => alertaCard(a, a.accion ? `<div class="body" style="margin-top:8px;color:#333"><b>Qué hacer:</b> ${esc(a.accion)}</div>` : '')).join('') : '<div class="card empty">Nada urgente por ahora.</div>'}
+  ${urg.length ? urg.map(a => alertaCard(a, a.accion ? `<div class="body" style="margin-top:8px;color:#333"><b>Qué hacer:</b> ${esc(a.accion)}</div>` : '')).join('') : `<div class="card empty">Nada urgente publicado ${new Date().getDay() === 1 ? 'desde el viernes' : 'en las últimas 48 horas'}.${revisado ? ` Última revisión: ${esc(revisado)}.` : ''}</div>`}
+  ${frescas.length ? `<h2 class="sec">También salió</h2>${frescas.slice(0, 5).map(a => alertaCard(a)).join('')}` : ''}
+  ${abiertos.length ? `<details class="grp" style="margin-top:20px"><summary><svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#7E3339" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg><div style="flex:1"><div style="font-weight:700;font-size:16px;font-family:Archivo,sans-serif">Temas abiertos de días anteriores</div><div class="muted small" style="margin-top:2px">${abiertos.length} riesgos que siguen vivos aunque no hay nota nueva</div></div></summary><div style="padding:0 12px 12px">${abiertos.map(a => alertaCard(a)).join('')}</div></details>` : ''}
   <h2 class="sec">Temperatura por territorio</h2>
   <div class="card list" style="padding-top:2px;padding-bottom:2px">${terr.map(t => `<a class="item" href="#/territorio/${encodeURIComponent(t.id)}"><div class="row" style="justify-content:space-between"><b style="font-size:15px">${esc(t.nombre)}</b>${heat(t.calor || 0)}</div><div class="muted small" style="margin-top:4px">${esc((t.proyectos || []).join(' · '))}</div></a>`).join('')}
    <a class="item" href="#/poder" style="font-weight:600;color:var(--link)">Ver mapa de poder →</a></div>
@@ -348,7 +359,14 @@ function vNotas() {
    <select id="fTerr" aria-label="Territorio"><option value="">Todos los territorios</option>${col('territorios').map(t => `<option value="${esc(t.id)}" ${f.terr === t.id ? 'selected' : ''}>${esc(t.nombre)}</option>`).join('')}</select>
    <select id="fEmp" aria-label="Proyecto"><option value="">Todos los proyectos</option>${[...col('companies')].sort((a, b) => (a.orden || 99) - (b.orden || 99)).map(c => `<option value="${esc(c.id)}" ${f.emp === c.id ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}</select>
   </div>
-  ${Object.keys(grupos).length ? Object.entries(grupos).map(([k, as]) => `<h2 class="sec">${esc(diaLabel(k))}</h2>${as.map(a => alertaCard(a)).join('')}`).join('') : '<div class="card empty">No hay notas con esos filtros.</div>'}
+  ${(() => { const sinFiltro = f.tono === 'todas' && !f.emp && !f.terr;
+    Object.values(grupos).forEach(xs => xs.sort((x, y) => (fecha(pub(y)) || 0) - (fecha(pub(x)) || 0)));
+    const dias = new Set(Object.keys(grupos));
+    if (sinFiltro) for (let i = 0; i < 7; i++) { const k = diaKey(new Date(Date.now() - i * 86400e3).toISOString()); if (get('runs', k)) dias.add(k); }
+    const ks = [...dias].filter(k => k !== 'sin fecha').sort().reverse().concat(dias.has('sin fecha') ? ['sin fecha'] : []);
+    if (!ks.length) return '<div class="card empty">No hay notas con esos filtros.</div>';
+    return ks.map(k => { const xs = grupos[k] || []; const r = get('runs', k)?.ultimo;
+      return `<h2 class="sec">${esc(diaLabel(k))}</h2>${xs.length ? xs.map(a => alertaCard(a)).join('') : `<div class="card empty" style="padding:14px 16px;text-align:left">Sin notas sobre el Grupo.${r?.ts ? ` Revisado hasta las ${esc(cuando(r.ts).split(', ').pop())}.` : ''}</div>`}`; }).join(''); })()}
   `);
   document.querySelectorAll('[data-tono]').forEach(b => b.onclick = () => { S.filtro.tono = b.dataset.tono; vNotas(); });
   $('#fTerr').onchange = e => { S.filtro.terr = e.target.value; vNotas(); };
