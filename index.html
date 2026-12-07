@@ -304,7 +304,7 @@ function alertaCard(a, extra = '') {
   return `<a class="alertcard ${esc(a.tono || '')}" href="#/alerta/${encodeURIComponent(a.id)}">
    <div class="row" style="justify-content:space-between">${pill(a.tono)}${tend(tendDe(a))}</div>
    <div class="title" style="margin-top:8px">${esc(a.titulo)}</div>
-   <div class="meta" style="margin-top:6px">${a.pega_a ? `<span>Pega a: <b style="color:var(--ink)">${esc(a.pega_a)}</b></span>` : ''}<span>${esc(cuando(pub(a)))} · ${esc(hace(pub(a)))}</span></div>${lineaMedios(a)}${extra}</a>`;
+   <div class="meta" style="margin-top:6px">${a.pega_a ? `<span>Pega a: <b style="color:var(--ink)">${esc(a.pega_a)}</b></span>` : ''}<span>${esc(cuando(pub(a)))} · ${esc(hace(pub(a)))}</span></div>${lineaMedios(a)}${a.acceso === 'pago' ? '<div class="muted small" style="margin-top:4px">Nota con suscripción: armada con el título y el extracto</div>' : ''}${extra}</a>`;
 }
 
 function vHoy() {
@@ -794,7 +794,7 @@ function listaPorCanal(ps, abrir) {
 function bindCanal() { document.querySelectorAll('[data-canal]').forEach(b => b.onclick = () => { S.pubFiltro.canal = b.dataset.canal; location.hash = '#/notas'; }); }
 function tagsPub(p) {
   const t = [];
-  t.push(`<span class="mtag">${esc(CANAL[canalDe(p)].l.toUpperCase())}</span>`); if (p.tipo && !['nota', 'redes', 'impreso', 'radio', 'tv'].includes(p.tipo)) t.push(`<span class="mtag">${esc((TIPO_PUB[p.tipo] || p.tipo).toUpperCase())}</span>`);
+  t.push(`<span class="mtag">${esc(CANAL[canalDe(p)].l.toUpperCase())}</span>`); if (p.acceso === 'pago') t.push(`<span class="mtag" title="Nota tras muro de pago: se registró con el título y el extracto">CON SUSCRIPCIÓN</span>`); if (p.tipo && !['nota', 'redes', 'impreso', 'radio', 'tv'].includes(p.tipo)) t.push(`<span class="mtag">${esc((TIPO_PUB[p.tipo] || p.tipo).toUpperCase())}</span>`);
   if (p.mensaje_clave) t.push('<span class="mtag" style="border-color:var(--pos);color:var(--pos)">MENSAJE CLAVE ✓</span>');
   if (p.vocero) t.push('<span class="mtag">VOCERO</span>');
   if ((p.testigos || []).length || p.testigo_url) t.push('<span class="mtag">TESTIGO</span>');
